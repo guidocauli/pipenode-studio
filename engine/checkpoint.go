@@ -58,6 +58,7 @@ func OpenCheckpointDir(dir string) (*Checkpoint, error) {
 	if err != nil {
 		return nil, err
 	}
+	dc.durable = true // la ripresa deve funzionare anche dopo un arresto brusco
 	return &Checkpoint{store: dc}, nil
 }
 

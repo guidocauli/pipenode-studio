@@ -111,6 +111,8 @@ func (r *Runner) splitItems(n *Node, data []byte) ([]item, bool, error) {
 
 type itemResult struct {
 	out, err []byte
+	outFile  string // output grande: su disco (spool o checkpoint) invece che in out
+	outSize  int64
 	code     int
 	fail     string
 	timedOut bool
@@ -178,6 +180,7 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 		}
 		var mu sync.Mutex
 		r.runArray(ctx, n, items, groups, func(i int, ir itemResult) {
+			r.spillItem(&ir)
 			mu.Lock()
 			results[i] = ir
 			mu.Unlock()
@@ -217,6 +220,7 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 				defer r.opt.Pool.ReleaseRes(got, gotMem)
 			}
 			done := func(i int, ir itemResult) {
+				r.spillItem(&ir)
 				results[i] = ir
 				if keys != nil && ctx.Err() == nil {
 					r.saveItem(n, keys[i], ir)
@@ -243,7 +247,17 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	firstFail := ""
 	var first itemResult
 	for i, res := range results {
-		out.Write(res.out)
+		if res.outFile != "" {
+			if f, err := os.Open(res.outFile); err == nil {
+				io.Copy(out, f)
+				f.Close()
+			} else if res.fail == "" {
+				res.fail = err.Error()
+				results[i] = res
+			}
+		} else {
+			out.Write(res.out)
+		}
 		if len(res.err) > 0 {
 			errb.Write(res.err)
 		}

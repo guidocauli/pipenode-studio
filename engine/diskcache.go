@@ -44,6 +44,9 @@ type DiskCache struct {
 	// shared: cache condivisa tra gli utenti di un gruppo (cartelle 2775,
 	// file 664: chi è nel gruppo legge e scrive i risultati degli altri).
 	shared bool
+	// durable: i file si scrivono su disco (fsync) prima di comparire nella
+	// cache, così un arresto brusco non lascia risultati troncati (checkpoint).
+	durable bool
 
 	mu   sync.Mutex
 	size int64
@@ -225,11 +228,19 @@ func (d *DiskCache) Put(key string, oc *Outcome) error {
 	if d.shared {
 		os.Chmod(filepath.Join(tmp, "meta.json"), d.fileMode())
 	}
+	if d.durable {
+		if err := syncTree(tmp); err != nil {
+			return err
+		}
+	}
 	if err := os.Rename(tmp, final); err != nil {
 		if _, e := os.Stat(final); e == nil {
 			return nil // scritta nel frattempo da un'altra istanza
 		}
 		return err
+	}
+	if d.durable {
+		syncPath(filepath.Dir(final))
 	}
 	d.mu.Lock()
 	d.size += m.Size + int64(len(b))
@@ -504,4 +515,36 @@ func (r *Runner) diskKey(n *Node, key string) string {
 func hashString(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
+}
+
+// syncTree scrive su disco i file di una cartella e la cartella stessa.
+func syncTree(dir string) error {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range ents {
+		if e.Type().IsRegular() {
+			if err := syncPath(filepath.Join(dir, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	syncPath(dir)
+	return nil
+}
+
+// syncPath esegue fsync su un file o una cartella (le cartelle non si
+// sincronizzano su tutti i sistemi: l'errore si ignora).
+func syncPath(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.IsDir() {
+		f.Sync()
+		return nil
+	}
+	return f.Sync()
 }

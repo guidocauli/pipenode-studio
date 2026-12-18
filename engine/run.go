@@ -156,6 +156,8 @@ type Runner struct {
 	itemsDone sync.Map
 	queueOnce sync.Once
 	jobq      *jobQueue // controllo della coda del cluster
+	spillMu   sync.Mutex
+	spills    []string // output di elementi su disco, cancellati a fine run
 }
 
 // Run esegue la pipeline. cb riceve ogni risultato appena pronto (anche "running").
@@ -239,6 +241,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 	}
 	r.send = send
 	r.ctx = ctx
+	defer r.cleanSpills()
 	var wg sync.WaitGroup
 	for _, n := range order {
 		wg.Add(1)

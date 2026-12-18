@@ -550,7 +550,12 @@ func (r *Runner) doneItem(n *Node, key string) (itemResult, bool) {
 	}
 	ir := itemResult{}
 	if pk := oc.Outputs["out"]; pk != nil {
-		ir.out, _ = pk.Bytes()
+		if pk.File != "" && pk.Off == 0 {
+			// output grande: si legge dal checkpoint solo quando serve
+			ir.outFile, ir.outSize = pk.File, pk.Len()
+		} else {
+			ir.out, _ = pk.Bytes()
+		}
 	}
 	if pk := oc.Outputs["err"]; pk != nil {
 		ir.err, _ = pk.Bytes()
@@ -566,10 +571,49 @@ func (r *Runner) saveItem(n *Node, key string, ir itemResult) {
 	}
 	r.itemsDone.Store(key, ir)
 	if r.checkpointable(n) {
+		out := &Packet{Data: ir.out}
+		if ir.outFile != "" {
+			out = &Packet{File: ir.outFile, Size: ir.outSize}
+		}
 		oc := &Outcome{Result: Result{Node: n.ID, Status: StOK}, Outputs: map[string]*Packet{
-			"out": {Data: ir.out}, "err": {Data: ir.err}}}
+			"out": out, "err": {Data: ir.err}}}
 		if r.opt.Checkpoint.store.Put(key, oc) == nil {
 			r.ckptKeep.Store(key, true)
 		}
 	}
+}
+
+// spillItem sposta su disco l'output grande di un elemento: con migliaia di
+// elementi gli output non restano tutti in memoria fino alla fine del nodo.
+func (r *Runner) spillItem(ir *itemResult) {
+	if ir.outFile != "" || len(ir.out) <= SpoolThreshold {
+		return
+	}
+	dir, err := SpoolDir()
+	if err != nil {
+		return
+	}
+	f, err := os.CreateTemp(dir, "item-")
+	if err != nil {
+		return
+	}
+	_, werr := f.Write(ir.out)
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		os.Remove(f.Name())
+		return
+	}
+	ir.outFile, ir.outSize, ir.out = f.Name(), int64(len(ir.out)), nil
+	r.spillMu.Lock()
+	r.spills = append(r.spills, f.Name())
+	r.spillMu.Unlock()
+}
+
+// cleanSpills cancella gli output degli elementi spostati su disco.
+func (r *Runner) cleanSpills() {
+	r.spillMu.Lock()
+	defer r.spillMu.Unlock()
+	for _, f := range r.spills {
+		os.Remove(f)
+	}
+	r.spills = nil
 }
