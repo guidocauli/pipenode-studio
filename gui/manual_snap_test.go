@@ -4,6 +4,7 @@
 package gui
 
 import (
+	"encoding/json"
 	"image/png"
 	"io/fs"
 	"math"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -166,6 +168,52 @@ func TestManualScreenshots(t *testing.T) {
 			a.graph.fit()
 			shot("groups")
 			a.p.Groups = nil
+		}
+
+		// nodo nf-core: samplesheet, pipeline del catalogo, ispettore con parametri, report e cronologia
+		{
+			dir := t.TempDir()
+			p := &engine.Pipeline{Dir: dir, Nodes: []*engine.Node{
+				{ID: "sheet", Type: engine.TypeInput, Label: "samplesheet.csv", Pos: [2]float64{40, 160}, Source: engine.SourceText,
+					Text: "sample,fastq_1,fastq_2,strandedness\nWT_REP1,data/wt1_R1.fastq.gz,data/wt1_R2.fastq.gz,auto\nKO_REP1,data/ko1_R1.fastq.gz,data/ko1_R2.fastq.gz,auto\n"},
+				{ID: "nf_rnaseq", Type: engine.TypeNfCore, Label: "nf-core/rnaseq", Pos: [2]float64{340, 160}, NfPipeline: "nf-core/rnaseq",
+					NfRevision: "3.28.0", NfProfile: "singularity", NfParams: map[string]string{"genome": "GRCh38", "aligner": "star_salmon", "pseudo_aligner": "salmon"}},
+				{ID: "bam", Type: engine.TypeCommand, Label: "BAM", Pos: [2]float64{640, 160}, Program: "grep",
+					Args: []string{`\.markdup\.sorted\.bam$`}, Input: "stdin", Output: "stdout"},
+			}, Edges: []engine.Edge{{From: "sheet.out", To: "nf_rnaseq.in"}, {From: "nf_rnaseq.out", To: "bam.in"}}}
+			path := filepath.Join(dir, "rnaseq.pipe.yaml")
+			p.Save(path)
+			a.load(p, path)
+			a.graph.fit()
+			res := map[string]string{i18n.Italian: "/home/utente/rnaseq", i18n.English: "/home/user/rnaseq"}[lang] + "/.pipenode/nfcore/nf_rnaseq/results"
+			a.results["sheet"] = engine.Result{Node: "sheet", Status: engine.StOK, Mode: engine.ModeFull}
+			a.results["nf_rnaseq"] = engine.Result{Node: "nf_rnaseq", Status: engine.StOK, Mode: engine.ModeFull, Duration: 5_412_000,
+				Message: i18n.T("eng.nfcore.done", "nf-core/rnaseq 3.28.0", 214, 131, 1873, res), Reports: map[string]string{
+					engine.ReportMultiQC:  filepath.Join(res, "multiqc", "star_salmon", "multiqc_report.html"),
+					engine.ReportExec:     filepath.Join(res, "pipeline_info", "execution_report.html"),
+					engine.ReportTimeline: filepath.Join(res, "pipeline_info", "execution_timeline.html"),
+					engine.ReportOutdir:   res}}
+			hist := filepath.Join(dir, ".pipenode", "nfcore", "nf_rnaseq")
+			os.MkdirAll(hist, 0o755)
+			now := time.Date(2026, 12, 17, 16, 5, 0, 0, time.Local)
+			var lines []string
+			for i, e := range []engine.NfHistoryEntry{
+				{Start: now.Add(-26 * time.Hour), Pipeline: "nf-core/rnaseq", Revision: "3.28.0", OK: false, Processes: 131, Failed: 1},
+				{Start: now, Pipeline: "nf-core/rnaseq", Revision: "3.28.0", OK: true, Processes: 214, Cached: 131},
+			} {
+				e.End = e.Start.Add(time.Duration(i+1) * time.Hour)
+				e.Outdir = res
+				b, _ := json.Marshal(e)
+				lines = append(lines, string(b))
+			}
+			os.WriteFile(filepath.Join(hist, "history.jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+			a.sectionOpen("", false)
+			for _, k := range []string{"gui.nf.sec_params", "gui.nf.sec_reports", "gui.nf.sec_history"} {
+				a.secOpen[i18n.T(k)] = true
+			}
+			a.selectNode("nf_rnaseq")
+			a.graph.Refresh()
+			shot("nfcore")
 		}
 
 		// tutorial: il pannello del passo dentro il wizard del nodo Input

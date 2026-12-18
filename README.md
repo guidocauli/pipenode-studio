@@ -1,6 +1,6 @@
 # PipeNode Studio
 
-**PipeNode Studio 2026.12.12 — Guido Cauli <guido.cauli@gmail.com>**
+**PipeNode Studio 2026.12.13 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Leggi in italiano](README.it.md)* · [Documentation](https://guidocauli.github.io/pipenode-studio/en/manual/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,9 +28,9 @@ The interface is available in **English** and **Italian**, with a user manual bu
 
 | System | File | How |
 | --- | --- | --- |
-| Debian, Ubuntu | `pipenode_2026.12.12-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.12-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.12-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.12-1.x86_64.rpm` |
-| Arch Linux | `pipenode-2026.12.12-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.12-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `pipenode_2026.12.13-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.13-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.13-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.13-1.x86_64.rpm` |
+| Arch Linux | `pipenode-2026.12.13-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.13-1-x86_64.pkg.tar.zst` |
 | Any Linux | `pipenode-linux.tar.gz` | unpack, then `./install.sh` (for the user, in `~/.local`) or `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` removes it |
 | Windows | `pipenode-windows-setup.exe` | run the installer; a desktop shortcut, the PATH entry and "Open with" for `.yaml` files are optional; uninstallation is performed from Settings → Apps |
 | macOS | `pipenode-macos.pkg` | run the installer, which installs PipeNode Studio in Applications and examples and manuals in `Library/PipeNodeStudio`, for all users or for the current user only (`~/Applications`, `~/Library/PipeNodeStudio`); on first start, select right click → Open (the application is not notarised) |
@@ -40,7 +40,7 @@ Every installer adds PipeNode Studio to the applications menu with its icon.
 
 The examples are installed with every package (`/usr/share/doc/pipenode/examples` on Linux, `C:\Program Files\PipeNodeStudio\examples` on Windows with a Start menu shortcut, `Library/PipeNodeStudio/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `pipenode examples`) copies them to `~/PipeNodeStudio/examples`, where they can be run and their changes saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in PipeNode Studio with a double click.
 
-Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.12-bin.tar.gz` contains all the packages, `pipenode-2026.12.12-src.tar.gz` the source code.
+Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.13-bin.tar.gz` contains all the packages, `pipenode-2026.12.13-src.tar.gz` the source code.
 
 ## Getting started
 
@@ -84,9 +84,10 @@ All the functions of the native interface are in the menu bar (File, Edit, View,
 - **Retries after an error** per node, limited to given exit codes, with memory limit and timeout multiplied at each attempt; in the exports they become `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) and `RETRY` (DAGMan).
 - **HTML run report** with timeline, resources, errors and outputs; **resume per item** in *For each* nodes.
 - **Run profile**: time, CPU, peak memory and cores of every node, with a Gantt chart (`run --profile`); per-node **memory limit**.
-- **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas; several items of a *For each* can share one job.
+- **Cluster execution** on **Slurm** or **HTCondor**: command, script and *For each* nodes become jobs, with their state (queued, running, job number) on the canvas; several items of a *For each* can share one job or run as a single **job array**; queue limit and submission rate for thousands of samples; a memory-aware scheduler on the local machine.
+- **nf-core node**: runs a pipeline of the nf-co.re catalogue, any Nextflow repository or a local folder, with the samplesheet from the upstream node, parameters from `nextflow_schema.json`, `-resume`, process state, MultiQC and execution reports in the history and RO-Crate, and offline copies.
 - **Nextflow engine** for the full run: the pipeline is exported and executed with `nextflow run -resume` (cloud, Kubernetes, cluster queues), with task state, previews and history in the interface.
-- Export to a standalone **bash** or **Python 3** script (standard library only, also on Windows), to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**, to a **Nextflow** pipeline in the nf-core style (modules, `nextflow_schema.json`, checked with `nextflow lint`), to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
+- Export to a standalone **bash** or **Python 3** script (standard library only, also on Windows), to a folder of steps for **make**, **Snakemake** or **HTCondor DAGMan**, to a **Nextflow** pipeline on the complete nf-core template (passes `nf-core pipelines lint`), to a **CWL v1.2** workflow, or to a **Galaxy** workflow (usegalaxy.it or custom servers).
 - Scheduling with systemd timers or cron, folder watching, e-mail notifications.
 
 **Reproducibility**
@@ -273,7 +274,7 @@ Three more workflows use it:
 Manually, without the workflows:
 
 ```sh
-git tag v2026.12.12 && git push origin v2026.12.12
+git tag v2026.12.13 && git push origin v2026.12.13
 ```
 
 ## Known limitations

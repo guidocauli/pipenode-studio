@@ -84,6 +84,11 @@
    "after": "### Gruppi di nodi",
    "image": "groups",
    "caption": "Un gruppo di due nodi selezionato: cornice colorata nel canvas; nell'ispettore nome, descrizione, colore e opzioni comuni dei nodi."
+  },
+  {
+   "after": "### Scelta della pipeline",
+   "image": "nfcore",
+   "caption": "Un nodo nf-core tra il samplesheet e un filtro dei file BAM: nell'ispettore pipeline, revisione, profili, parametri, report dell'ultimo run e cronologia."
   }
  ],
  "en": [
@@ -171,6 +176,11 @@
    "after": "### Node groups",
    "image": "groups",
    "caption": "A selected group of two nodes: coloured frame in the canvas; in the inspector name, description, colour and the options common to the nodes."
+  },
+  {
+   "after": "### Choosing the pipeline",
+   "image": "nfcore",
+   "caption": "An nf-core node between the samplesheet and a filter of the BAM files: in the inspector pipeline, revision, profiles, parameters, reports of the last run and history."
   }
  ]
 }

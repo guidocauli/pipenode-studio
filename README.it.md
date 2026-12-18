@@ -1,6 +1,6 @@
 # PipeNode Studio
 
-**PipeNode Studio 2026.12.12 — Guido Cauli <guido.cauli@gmail.com>**
+**PipeNode Studio 2026.12.13 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Read in English](README.md)* · [Documentazione](https://guidocauli.github.io/pipenode-studio/it/manual/) · [Novità](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md)
 
@@ -28,9 +28,9 @@ L'interfaccia è disponibile in **italiano** e in **inglese**, con un manuale d'
 
 | Sistema | File | Come |
 | --- | --- | --- |
-| Debian, Ubuntu | `pipenode_2026.12.12-1_amd64.deb` (o `arm64`) | `sudo apt install ./pipenode_2026.12.12-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.12-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./pipenode-2026.12.12-1.x86_64.rpm` |
-| Arch Linux | `pipenode-2026.12.12-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U pipenode-2026.12.12-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `pipenode_2026.12.13-1_amd64.deb` (o `arm64`) | `sudo apt install ./pipenode_2026.12.13-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.13-1.x86_64.rpm` (o `aarch64`) | `sudo dnf install ./pipenode-2026.12.13-1.x86_64.rpm` |
+| Arch Linux | `pipenode-2026.12.13-1-x86_64.pkg.tar.zst` (o `aarch64`) | `sudo pacman -U pipenode-2026.12.13-1-x86_64.pkg.tar.zst` |
 | Qualsiasi Linux | `pipenode-linux.tar.gz` | estrarre l'archivio ed eseguire `./install.sh` (per l'utente, in `~/.local`) o `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` lo rimuove |
 | Windows | `pipenode-windows-setup.exe` | eseguire l'installer; sono disponibili il collegamento sul desktop, la voce nel PATH e "Apri con" per i file `.yaml`; la disinstallazione si effettua da Impostazioni → App |
 | macOS | `pipenode-macos.pkg` | eseguire l'installer, che installa PipeNode Studio in Applicazioni ed esempi e manuali in `Library/PipeNodeStudio`, per tutti gli utenti o per il solo utente corrente (`~/Applications`, `~/Library/PipeNodeStudio`); al primo avvio selezionare clic destro → Apri (applicazione non notarizzata) |
@@ -40,7 +40,7 @@ Ogni installer aggiunge PipeNode Studio al menu delle applicazioni con la sua ic
 
 Gli esempi si installano con ogni pacchetto (`/usr/share/doc/pipenode/examples` su Linux, `C:\Program Files\PipeNodeStudio\examples` su Windows con un collegamento nel menu Start, `Library/PipeNodeStudio/examples` e dentro l'app su macOS) e sono anche incorporati nel programma: **File → Apri esempio…** (o `pipenode examples`) li copia in `~/PipeNodeStudio/examples`, dove è possibile eseguirli e salvarne le modifiche. Su Linux la voce `.desktop` registra anche i file `.pipe.yaml`, che si aprono in PipeNode Studio con un doppio clic.
 
-Pacchetti portabili, utilizzabili senza installazione: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.12-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.12-src.tar.gz` i sorgenti.
+Pacchetti portabili, utilizzabili senza installazione: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI ed editor nel browser) e `pipenode-macos-app.zip` (l'app), con una cartella per architettura. `pipenode-2026.12.13-bin.tar.gz` contiene tutti i pacchetti, `pipenode-2026.12.13-src.tar.gz` i sorgenti.
 
 ## Avvio
 
@@ -84,9 +84,10 @@ Tutte le funzioni dell'interfaccia nativa sono nella barra dei menu (File, Modif
 - **Tentativi in caso di errore** per nodo, limitati a codici di uscita indicati, con limite di memoria e timeout moltiplicati a ogni tentativo; negli export diventano `retries` (Snakemake), `errorStrategy`/`maxRetries` (Nextflow) e `RETRY` (DAGMan).
 - **Report HTML del run** con diagramma temporale, risorse, errori e output; **ripresa per elemento** nei *Per ogni*.
 - **Profilo del run**: tempo, CPU, picco di memoria e core di ogni nodo, con diagramma di Gantt (`run --profile`); **limite di memoria** per nodo.
-- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas; più elementi di un *Per ogni* possono condividere un job.
+- **Esecuzione su cluster** **Slurm** o **HTCondor**: i nodi Comando, Script e *Per ogni* vengono sottomessi come job, con il loro stato (in coda, in corso, numero del job) nel canvas; più elementi di un *Per ogni* possono condividere un job o partire come un unico **job array**; limite della coda e ritmo di sottomissione per migliaia di campioni; scheduler locale che tiene conto della memoria.
+- **Nodo nf-core**: esegue una pipeline del catalogo di nf-co.re, un repository Nextflow qualsiasi o una cartella locale, con il samplesheet dal nodo a monte, i parametri da `nextflow_schema.json`, `-resume`, stato dei processi, report MultiQC e di esecuzione nello storico e nell'RO-Crate, e copie offline.
 - **Motore Nextflow** per il run completo: la pipeline viene esportata ed eseguita con `nextflow run -resume` (cloud, Kubernetes, code di cluster), con stato dei task, anteprime e storico nell'interfaccia.
-- Export come script **bash** o **Python 3** autonomo (solo libreria standard, anche su Windows), come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**, come pipeline **Nextflow** nello stile di nf-core (moduli, `nextflow_schema.json`, verificata con `nextflow lint`), come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
+- Export come script **bash** o **Python 3** autonomo (solo libreria standard, anche su Windows), come cartella di passi per **make**, **Snakemake** o **HTCondor DAGMan**, come pipeline **Nextflow** sul template completo di nf-core (supera `nf-core pipelines lint`), come workflow **CWL v1.2**, o come workflow **Galaxy** (usegalaxy.it o server personalizzati).
 - Pianificazione con timer systemd o cron, osservazione di cartelle, notifiche email.
 
 **Riproducibilità**
@@ -273,7 +274,7 @@ Altri tre workflow lo utilizzano:
 Manualmente, senza i workflow:
 
 ```sh
-git tag v2026.12.12 && git push origin v2026.12.12
+git tag v2026.12.13 && git push origin v2026.12.13
 ```
 
 ## Limiti noti

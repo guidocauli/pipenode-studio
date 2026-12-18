@@ -103,6 +103,7 @@ The status line at the top right reports the result of the last run; the core me
 | **For each** | Runs a command, a script or a sub-pipeline for each line, block or file. |
 | **Repeat** | Runs a command, a script or a sub-pipeline several times on its own data, until a condition is met (for example convergence). |
 | **Sub-pipeline** | Uses another `.pipe.yaml` file as a single node. |
+| **nf-core** | Runs an nf-core or Nextflow pipeline (nf-co.re catalogue, repository or folder) with the samplesheet received from the upstream node, only in the full run. |
 | **Output** | Writes the data to a file, only in the full run. |
 
 ### Wizard
@@ -293,8 +294,9 @@ PipeNode Studio runs independent nodes at the same time and assigns the cores of
 - **Split the input**: a line-by-line filter (grep, sed, awk, `jq -c`) can split its input at line boundaries and run the parts in parallel; the results are joined in order. Inputs under 256 KB are not split.
 - **Recombination**: for nodes that need the full input, a command recombines the parts: `sort -m {parts}` for `sort`, `awk '{s+=$1} END {print s}'` for `wc -l`.
 - **Maximum cores** (pipeline settings) limits the cores used by the pipeline; from the command line `--jobs N`.
+- **Maximum memory (MB)** (pipeline settings) is the memory that the nodes with a *Memory limit* can reserve together (default: 90% of the memory of the machine). A node, or an item of a *For each*, starts only when enough free cores and memory are available, so several items with a high limit do not exhaust the memory of the machine.
 
-When cores are short, the node with the most work downstream starts first.
+When resources are short, the node with the most work downstream starts first. Smaller nodes may use the resources left free, but a node that has waited too long stops this overtaking until it starts, so a node with many cores or much memory does not wait indefinitely.
 
 ## Long runs: resume, profile and memory
 
@@ -309,6 +311,8 @@ A node is resumed only if configuration, variables used and upstream nodes are t
 - From the command line: `pipenode run file --resume`; `pipenode checkpoint file` shows what is saved, `--clear` deletes it.
 
 **Resume per item.** In a *For each* every successful item is saved as well: if the node fails for some items, resuming runs again only those that failed, and the same happens in the later attempts of the same run (*Retries after an error*). An item is reused when the node configuration, the variables used and the data of the item (line, samplesheet fields, file content) are unchanged; the node message states how many items were reused. Nodes marked as nondeterministic always run all their items again.
+
+**Data on disk.** With thousands of items the results are not kept in memory: the output of an item above the spool threshold is written to a temporary file, and the result of the node is assembled by reading these files in item order; the temporary files are removed at the end of the run. Checkpoints are written to a temporary folder and made final with an atomic rename, after files and folders have been synchronised to disk (fsync): a power failure leaves no incomplete checkpoint, and resuming continues from the last saved item.
 
 ### Run profile
 
@@ -344,6 +348,8 @@ For every job PipeNode Studio writes input data and script in the **job folder**
 - The node's **Program cores** and **Memory limit** become `--cpus-per-task` and `--mem` (Slurm) or `request_cpus` and `request_memory` (HTCondor); the node timeout becomes `--time`.
 - **Manager options**: one per line, `sbatch` options (`--partition=short`, `--account=project`, `--qos=…`) or lines added to the HTCondor submit file (`requirements = …`, `+AccountingGroup = "group"`).
 - **Never on the cluster** (in the node) keeps a node on this machine: light programs, licences or resources available only here.
+- **Queued jobs (max)** limits the jobs queued or running at the same time (default 1000): further jobs are submitted as the queue frees up, within the per-user limits of the manager. **Submissions per second** limits the rate of `sbatch` or `condor_submit` (default 10). The state of the jobs is queried with a single command for all running jobs (`squeue`/`sacct` or `condor_q`, in groups of 400), whatever the number of jobs.
+- **Job array** (*For each* node): all items, or the batches defined by **Items per job**, are submitted as a single job array (`sbatch --array`, `queue N` in HTCondor) instead of one submission per item; the **Parallel** field limits the tasks running at the same time (`%N` in Slurm, `max_materialize` in HTCondor). An array larger than the queue limit is split into several arrays. Each task writes its own exit code: when resuming, only the failed items are submitted again.
 - From the command line `pipenode run file --cluster slurm|htcondor|none` changes the manager for that run.
 
 Requirements: the manager's commands on the PipeNode Studio machine (`sbatch`, `squeue`, `scancel`, and `sacct` for the profile; or `condor_submit`, `condor_q`, `condor_rm`, `condor_history`), the pipeline folder and the job folder on a filesystem visible from the compute nodes, and the same programs and interpreters at the same paths (or a shared conda environment, see *Bioinformatics*). `pipenode check` checks commands and folder. The run profile reports CPU and memory of the jobs when the manager records them (`sacct`, `condor_history`).
@@ -361,7 +367,11 @@ In the pipeline settings, **Engine** (section *Full run engine*) assigns the ful
 - The live preview and *Run up to here* always use the PipeNode Studio engine.
 - From the command line, `pipenode run file --executor nextflow|local` selects the engine for a single run.
 
-Requirements: `nextflow` in the PATH (or in the `PNS_NEXTFLOW` variable) and, for *For each* and Sub-pipeline nodes, `pipenode` in the PATH also on the compute nodes.
+Requirements: Nextflow 25.10.4 or later in the PATH (or in the `PNS_NEXTFLOW` variable) and, for *For each* and Sub-pipeline nodes, `pipenode` in the PATH also on the compute nodes. In local execution the requests of the processes are capped to the cores and memory of the machine (`process.resourceLimits`).
+
+### Internal engine or Nextflow at large scale
+
+For hundreds or thousands of samples on a cluster the internal engine is adequate when job arrays, queue control and per-item resume are used: each submission groups many items and the state is queried in aggregate. For the cloud (AWS Batch, Google Batch, Azure Batch, Kubernetes) and for per-process containers the Nextflow engine, or the Nextflow export run directly, is the appropriate choice, as it inherits the executors, data staging and reports of Nextflow.
 
 ### Shared cache
 
@@ -374,6 +384,62 @@ sudo chmod 2775 /shared/pipenode-cache
 ```
 
 The shared cache has a 20 GB cap and a 30-day lifetime. Whoever can write to the folder can also alter the results of the others: share it only between trusted users, like any common working folder.
+
+## nf-core pipelines
+
+The **nf-core** node runs an existing Nextflow pipeline as a step of the pipeline: a pipeline of the [nf-co.re](https://nf-co.re) catalogue (`nf-core/rnaseq`, `nf-core/sarek`…), any repository (`owner/repo` on GitHub, a GitHub, GitLab or Bitbucket URL) or a local folder containing `main.nf`. The node runs only in the full run; in the live preview it waits.
+
+### Choosing the pipeline
+
+Adding the node from the palette, or **Catalogue…** in the inspector, opens the selection window:
+
+- **nf-co.re catalogue**: the nf-core pipelines with description, topics and releases, filtered by name, description or topic; archived pipelines are excluded. The catalogue is kept for one day in the user cache (**Refresh** reloads it) and remains available without network, in the last saved version.
+- **Repository or folder**: free reference to the pipeline, and revision.
+
+In the inspector:
+
+- **Revision**: release, branch or commit (`-r`); when empty the default branch of the repository is used. For reproducibility a release should always be given.
+- **Profiles**: configuration profiles (`-profile`), comma separated: `test`, `docker`, `singularity`, `conda` or an institutional profile of nf-core/configs.
+- **Parameters**: one parameter per line as `name=value`. **Parameter form…** reads the `nextflow_schema.json` of the pipeline at the given revision and presents the parameters by group, with description, type, allowed values, defaults and required parameters (marked `*`); hidden parameters are available with **Show hidden parameters**. The values are written to a parameter file converted to the types of the schema (integers, decimals, booleans, text), so `07` remains the number 7 and not the text "07"; a value that cannot be converted is reported before the run. `{var:name}` and `{dir}` are allowed; parameters with relative paths are resolved against the pipeline folder.
+- **Nextflow options**: additional `nextflow run` options, for example `-stub` for a trial without programs.
+
+### Input data and results
+
+The node receives the **samplesheet** from the upstream node (for example an Input from a file or text, or the result of a node that generates it): the content is written to the launch folder as CSV, TSV or JSON according to the detected format and passed as `--input`. In CSV and TSV samplesheets, relative paths of existing files (`data/s1_R1.fastq.gz`) are made absolute against the pipeline folder. The `input` parameter, when given, takes precedence over the upstream node; with neither samplesheet nor parameter the pipeline uses its own defaults (for example those of the `test` profile).
+
+The `out` output contains the list of the files of the results folder (one absolute path per line), usable by a *For each* over files or by a downstream Command; the `err` output contains the Nextflow log. The results folder is `{dir}/.pipenode/nfcore/<id>/results`, unless the `outdir` parameter states otherwise, and is emptied at the start of each run.
+
+### Execution, resume and process state
+
+The pipeline runs with `nextflow run … -resume` in the launch folder `{dir}/.pipenode/nfcore/<id>`, which keeps the work folder (`work`) and the Nextflow cache between runs: an interrupted run, or one repeated after changing a parameter, resumes from the processes already completed. During execution the node reports the number of processes completed, taken from the cache, running and failed, read from the trace file; on error the message lists the failed processes with their exit code and the error lines of the log. *Retries after an error* and *Timeout* apply to the whole execution: each attempt resumes with `-resume`.
+
+- **Local execution**: the node reserves all the cores of the pipeline (or those given in **Program cores**) and the available memory; the requests of the processes are capped to these resources.
+- **Cluster**: with a queue manager configured, Nextflow submits the processes to Slurm or HTCondor (`slurm` or `condor` executor), with the limits on queued jobs and submissions per minute of the pipeline settings and the *Manager options* as `clusterOptions`; the work folder is created in the job folder, when given. **Never on the cluster** keeps the execution local.
+- **Configuration parser**: nf-core releases older than Nextflow 25.10 are not compatible with the strict parser; the node sets `NXF_SYNTAX_PARSER=v1`, unless the environment or the environment variables of the node state otherwise.
+
+### Reports, history and RO-Crate
+
+At the end the inspector presents links to the **MultiQC report**, the Nextflow execution report, timeline and DAG and the results folder, together with the **run history** of the node (date, revision, processes completed, cached and failed). In the full run the reports are copied to the history (`reports/<id>/` in the run folder) and included in the RO-Crate as result files of the node action, together with the `nextflow run` command with revision, profiles and parameters.
+
+### Offline execution
+
+With **Offline execution** the node runs a previously downloaded copy of the pipeline with `NXF_OFFLINE=true`. **Download copy** prepares it at the given revision: for nf-core pipelines with `nf-core pipelines download` (when nf-core tools is installed), together with the institutional configurations and, if requested, the Singularity or Docker container images; for other repositories with `git clone`. The copies are kept in `~/.cache/pipenode/nf-core/offline` (or in the folder given by `PNS_NFCORE_HOME`). The parameter schema is read from the offline copy or from the saved copy, without network access.
+
+### Export and command line
+
+In the exports (bash, Python, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) the node becomes a bash step that runs `nextflow run` with the same parameters, profiles and revision, in the `nfcore/<id>` folder (or in the one given by `PNS_NFCORE_DIR`), and returns the list of the result files.
+
+From the command line:
+
+```
+pipenode nfcore search rna                       # nf-co.re catalogue
+pipenode nfcore params nf-core/rnaseq -r 3.28.0  # parameters of the pipeline
+pipenode nfcore download nf-core/rnaseq -r 3.28.0 --containers singularity
+pipenode nfcore node nf-core/rnaseq -r 3.28.0    # YAML node with the required parameters
+pipenode nfcore history analysis.pipe.yaml nf_rnaseq
+```
+
+Requirements: Nextflow in the PATH (or in `PNS_NEXTFLOW`), Java, and the tools of the chosen profiles (Docker, Singularity/Apptainer or conda); for the offline copy nf-core tools or git.
 
 ## Reproducibility: environments, versions and provenance
 
@@ -499,7 +565,7 @@ For a slow or remote node, **Freeze output** saves its current output in `.pipen
 - **Bash script**: a standalone script equivalent to the full run, including the node timeouts (with the coreutils `timeout` command, or `gtimeout` on macOS);
 - **Python 3 script**: a standalone script equivalent to the full run, which uses the standard library only (Python 3.8 or later) and needs neither awk, sed nor coreutils; it therefore also works on Windows. It contains the description of the pipeline (`PIPELINE`) and the engine that runs it: all node types, conda environments, SSH and container nodes, timeouts and memory limit (on all systems: on Linux and macOS through the check of the process group, on Windows through a job object), retries and Repeat nodes. Options: `--set NAME=VALUE` for variables, `--dir` for the pipeline folder, `--jobs N` to run independent nodes in parallel. Sub-pipelines require `pipenode` in the PATH, as in the bash script;
 - **Makefile**, **Snakemake** or **HTCondor DAGMan**: a folder with one script per node in `steps/` and the orchestration file. Conditions and merges work through state files in the work folder (`work/`). DAGMan requires a shared filesystem;
-- **Nextflow**: a folder in the nf-core style, checked with `nextflow lint`: `main.nf` connects one module per node (`modules/local/<node>/main.nf`), which runs the script of its step in `bin/`; the parameters are in `nextflow.config` and described in `nextflow_schema.json`, with the type, limits and choices of the variables. Data pass between processes as files, so no shared work folder is required, and `-resume` continues an interrupted run without running again the nodes already completed. Variables are set with `--name value`, the pipeline folder with `--dir`; the results of the final nodes and of those connected to an Output are copied to `--outdir` (default `results`), those of all nodes with `--publish_all true`. Cores, memory, timeout and retries of the nodes become `cpus`, `memory`, `time`, `errorStrategy` and `maxRetries`; the `slurm` and `htcondor` profiles select the executor (`nextflow run main.nf -profile slurm`). Requires Nextflow 24.04 or later;
+- **Nextflow**: a complete pipeline following the nf-core template (nf-core/tools 4.2), checked with `nf-core pipelines lint` and `nextflow lint`: `main.nf` with the initialisation and completion subworkflows, `workflows/<name>.nf`, one module per node (`modules/local/<node>/` with `main.nf`, `meta.yml` and an `environment.yml` from the conda environment of the node), configuration in `nextflow.config`, `conf/base.config`, `conf/modules.config` (cores, memory, timeout, retries and `ext.args` per process) and `conf/test.config`, parameters validated by the nf-schema plugin through `nextflow_schema.json`, program versions collected in a YAML file, nf-test tests, README, usage and output documentation, CITATIONS and CHANGELOG. When a *For each* over samples is fed by an Input from a file, the samplesheet becomes the `--input` parameter, validated with `assets/schema_input.json`. Data pass between processes as files: `-resume` continues an interrupted run without running again the nodes already completed. Variables are set with `--name value`, the pipeline folder with `--dir`; the results of the final nodes and of those connected to an Output are copied to `--outdir`, those of all nodes with `--publish_all true`. The `slurm` and `htcondor` profiles select the executor, in addition to the standard nf-core profiles (`docker`, `singularity`, `conda`, `test`). Requires Nextflow 25.10.4 or later;
 - **CWL v1.2**: `workflow.cwl` (one `CommandLineTool` per node, in *packed* form), `inputs.yml` with files and variables, and `README.txt` with notes on the nodes translated approximately. It runs with `cwltool workflow.cwl inputs.yml` or with Toil, Arvados and the other CWL engines. Conditions become steps with `when`, For each nodes a `scatter`, sub-pipelines a nested workflow; the node's conda environment becomes a `SoftwareRequirement` (`cwltool --beta-conda-dependencies`), the container a `DockerRequirement`, cores and memory a `ResourceRequirement`;
 - **Galaxy workflow**: see *Export to Galaxy*.
 
@@ -605,6 +671,8 @@ pipenode lock     file.pipe.yaml
 pipenode diff     a.pipe.yaml b.pipe.yaml | file.pipe.yaml [--rev revision] [--moved]
 pipenode module   list | show name[@constraint] | publish file.pipe.yaml [--name n] [--version v | --bump patch|minor|major] [--lib folder]
 pipenode git      log file.pipe.yaml [-n N] | commit file.pipe.yaml -m message
+pipenode nfcore   search [text] | params pipeline [-r rev] | download pipeline [-r rev] [--containers singularity]
+                  | node pipeline [-r rev] | history file.pipe.yaml node-id
 pipenode manual
 ```
 
@@ -657,6 +725,10 @@ Runs the pipeline for several values of a variable and shows the outputs of a no
 
 `diff` compares two pipelines by nodes, edges, variables and settings, or a file with one of its git revisions (default: the last commit); with `--moved` it also shows nodes that were only moved. `module` lists, describes and publishes the modules of the library. `git log` lists the commits of the file, `git commit` records it with the files of the conda environments. See *Modules, versions and collaboration*.
 
+### nfcore
+
+`search` searches the nf-co.re catalogue (`--refresh` reloads it, `--all` includes archived pipelines); `params` lists the parameters of a pipeline by group, with type, description and default (`--all` includes hidden ones); `download` prepares the copy for offline execution (`--containers none|singularity|docker`; without `-r` the latest release is used); `node` prints a YAML node ready to be added to a pipeline; `history` lists the runs of an nf-core node. See *nf-core pipelines*.
+
 ### history, cache, lock, manual
 
 `history` lists the recorded runs, `--show id` shows the details of one with its profile, `--verify id` checks the output hashes again, `--crate id` and `--prov id` export the run as RO-Crate or W3C PROV-JSON, `--report id` writes its HTML report. `lock` regenerates the lockfiles of the conda environments and pins the container images to their digest. `cache --prune` removes the expired entries and `cache --clear` empties the disk cache. `manual` prints this manual (`--lang it|en`).
@@ -698,7 +770,7 @@ edges:
 
 ### Format versions
 
-`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8), format 5 by Run as, in nodes or settings (versions after 2026.12.9). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8), format 5 by Run as, in nodes or settings (versions after 2026.12.9), format 6 by the line-by-line merge (versions after 2026.12.10), format 7 by the nf-core node, by job arrays and by the `max_memory`, `max_queued` and `submit_rate` settings (versions after 2026.12.12). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
 
 `pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
@@ -716,6 +788,9 @@ edges:
 | `cluster` | `slurm` or `htcondor`: the heavy nodes of the full run become jobs |
 | `cluster_args` | `sbatch` options or lines of the HTCondor submit file |
 | `cluster_dir` | job folder, shared with the compute nodes |
+| `max_memory` | memory (MB) that the nodes with a memory limit can reserve together (default: 90% of the memory of the machine) |
+| `max_queued` | cluster jobs queued or running at the same time (default 1000) |
+| `submit_rate` | submissions to the queue manager per second (default 10) |
 | `run_as` | default user of the programs (`user`, empty: who starts PipeNode Studio) and methods per system (`linux`, `macos`, `windows` with `method` and `flags`) |
 
 ### Variables (vars)
@@ -740,7 +815,7 @@ vars:
 | Field | Meaning |
 | --- | --- |
 | `id` | unique identifier, used in edges and by `--until` |
-| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `output` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `nfcore`, `output` |
 | `label` | label shown on the canvas |
 | `pos` | `[x, y]` position on the canvas |
 | `flags` | `effects`, `nondeterministic`, `full_input` |
@@ -762,9 +837,10 @@ vars:
 | `condition` | `test` (`regex`, `exitcode`, `lines`, `empty`, `command`), `pattern`, `op` (`==`, `!=`, `<`, `<=`, `>`, `>=`), `value`, `program` and `args` (command test) |
 | `merge` | `mode` (`first`, `concat`), `inputs` |
 | `logic` | `logic_op` (`union`, `intersect`, `diff`, `xor`, `atleast`), `inputs`, `min_count`, `key` (`line`, `fields`, `regex`), `key_fields`, `key_sep`, `key_regex`, `ignore_case`, `trim`, `keep_dups` |
-| `foreach` | `split` (`lines`, `blocks`, `files`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, plus the fields of the body |
+| `foreach` | `split` (`lines`, `blocks`, `files`, `samplesheet`, `groups`), `glob`, `body` (`command`, `script`, `pipeline`), `workers`, `batch` (items per job), `array` (job array on the cluster), plus the fields of the body |
 | `repeat` | `body` (`command`, `script`, `pipeline`) and the fields of the body, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` and `test_args` (command test), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (constant inputs) |
 | `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
+| `nfcore` | `nf_pipeline` (`nf-core/<name>`, `owner/repo`, URL or folder), `nf_revision`, `nf_profile`, `nf_params` (`name: value`), `nf_offline`, `args` (`nextflow run` options), `cpus`, `mem_limit`, `env` |
 | `output` | `path` |
 
 For long arguments or arguments with quotes the YAML list form is preferable (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.
@@ -777,6 +853,7 @@ An edge is a `[node.port, node.port]` pair, from the output to the input. The po
 | --- | --- | --- |
 | Input | none | `out` |
 | Command, Script, For each, Sub-pipeline | `in`, `in2`… (according to `inputs`) | `out`, `err` |
+| nf-core | `in` (samplesheet, optional) | `out` (list of the result files), `err` (Nextflow log) |
 | Condition | `in` | `true`, `false` |
 | Merge, Logic gate | `in1`, `in2`… | `out` |
 | Output | `in` | none |

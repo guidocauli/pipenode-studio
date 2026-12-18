@@ -179,7 +179,9 @@ func (a *App) nfcoreInspector(box *fyne.Container, n *engine.Node) {
 	form := tipButton(i18n.T("gui.nf.params_form"), i18n.T("gui.nf.params_form_tip"), func() { a.nfParamsDialog(n) })
 	box.Add(field(i18n.T("gui.nf.params"), params, i18n.T("gui.nf.params_help")))
 	box.Add(form)
-	box.Add(field(i18n.T("gui.nf.args"), a.argsEntry(n), i18n.T("gui.nf.args_help")))
+	args := a.argsEntry(n)
+	args.SetPlaceHolder("-stub")
+	box.Add(field(i18n.T("gui.nf.args"), args, i18n.T("gui.nf.args_help")))
 
 	box.Add(sectionLabel(i18n.T("gui.nf.sec_offline")))
 	offline := tipCheck(i18n.T("gui.nf.offline"), i18n.T("gui.nf.offline_tip"), nil)
@@ -229,7 +231,7 @@ func (a *App) nfcoreInspector(box *fyne.Container, n *engine.Node) {
 				a.openURL((&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String())
 			}))
 		}
-		box.Add(container.NewGridWithColumns(2, btns...))
+		box.Add(container.NewVBox(btns...))
 	}
 	if h := engine.NfHistory(a.p, n.ID); len(h) > 0 {
 		box.Add(sectionLabel(i18n.T("gui.nf.sec_history")))
@@ -242,11 +244,14 @@ func (a *App) nfcoreInspector(box *fyne.Container, n *engine.Node) {
 			if !e.OK {
 				st = "✗"
 			}
-			lines = append(lines, fmt.Sprintf("%s %s  %s %s  %s", st, e.Start.Format("2006-01-02 15:04"), e.Pipeline, e.Revision,
-				fmt.Sprintf(i18n.T("gui.nf.hist_counts"), e.Processes, e.Cached, e.Failed)))
+			rev := e.Revision
+			if rev == "" {
+				rev = "-"
+			}
+			lines = append(lines, fmt.Sprintf("%s %s · %s", st, e.Start.Format("2006-01-02 15:04"), rev),
+				"    "+fmt.Sprintf(i18n.T("gui.nf.hist_counts"), e.Processes, e.Cached, e.Failed))
 		}
 		l := widget.NewLabel(strings.Join(lines, "\n"))
-		l.TextStyle = fyne.TextStyle{Monospace: true}
 		l.Truncation = fyne.TextTruncateEllipsis
 		box.Add(l)
 	}

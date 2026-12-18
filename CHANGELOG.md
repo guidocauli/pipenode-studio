@@ -6,6 +6,19 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.13] — 2026-12-18
+
+### Added
+- **nf-core node**: runs an nf-core or Nextflow pipeline as a step — from the nf-co.re catalogue (search by name, description or topic, releases; cached for one day and available offline), any repository (GitHub, GitLab, Bitbucket) or a local folder. Revision, profiles and parameters; the *Parameter form* reads `nextflow_schema.json` (groups, types, allowed values, defaults, required and hidden parameters) and values are converted to the schema types. The samplesheet comes from the upstream node (relative paths made absolute); the output is the list of the result files. Runs with `-resume` in a persistent launch folder, shows the processes completed, cached, running and failed from the trace, reports failed processes with exit code and log lines; MultiQC, execution report, timeline and DAG linked in the inspector, copied to the history and included in the RO-Crate; run history per node. Offline execution of a copy downloaded with `nf-core pipelines download` (configurations and Singularity/Docker images) or `git clone`. On a cluster Nextflow uses the Slurm/HTCondor executor with the queue limits of the pipeline. Exported as a bash step in every export format. Also in the browser editor. New `pipenode nfcore search | params | download | node | history` command.
+- **Large-scale cluster runs**: maximum number of queued jobs (`max_queued`, default 1000) and submission rate (`submit_rate`, default 10/s); the state of all running jobs is queried with one `squeue`/`sacct` or `condor_q` call per cycle; **job arrays** for *For each* nodes (`sbatch --array` with `%N`, HTCondor `queue N` with `max_materialize`), split by the queue limit, resuming only the failed items.
+- **Memory-aware scheduler**: the pool reserves memory (node memory limit, `max_memory`, default 90% of the machine) together with cores; items of a *For each* reserve resources one by one; a large node waiting too long is no longer overtaken indefinitely.
+- **Resume and data on disk**: large item outputs of a *For each* are spilled to disk and assembled in order; checkpoints are synced to disk (fsync) before the atomic rename.
+
+### Changed
+- **Nextflow export** follows the complete nf-core template (nf-core/tools 4.2.2) and passes `nf-core pipelines lint` without failures: `workflows/`, initialisation and completion subworkflows, local modules with `meta.yml` and `environment.yml`, `conf/base.config`, `conf/modules.config` with per-process resources and `ext.args`, `conf/test.config`, nf-schema validation, `--input` samplesheet with `assets/schema_input.json`, topic-channel software versions, nf-test tests and documentation. Requires Nextflow 25.10.4 or later.
+- **Nextflow engine**: local runs cap process requests to the cores and memory of the machine (`executor` and `process.resourceLimits`); the Nextflow 26 log format is recognised.
+- File format version 7 (nf-core node, job arrays, `max_memory`, `max_queued`, `submit_rate`).
+
 ## [2026.12.12] — 2026-12-09
 
 ### Added

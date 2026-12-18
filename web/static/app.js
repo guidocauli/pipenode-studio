@@ -2282,7 +2282,7 @@ function nfcoreFields(n) {
     field(t('gui.nf.params'), ta, t('gui.nf.params_help')),
     el('button', { text: t('gui.nf.params_form'), title: t('gui.nf.params_form_tip'), onclick: loadForm }),
     status, form,
-    field(t('gui.nf.args'), argsInput(n), t('gui.nf.args_help')),
+    field(t('gui.nf.args'), Object.assign(argsInput(n), { placeholder: '-stub' }), t('gui.nf.args_help')),
     el('h4', { text: t('gui.nf.sec_offline') }),
     boolBox(n, 'nf_offline', t('gui.nf.offline'), t('gui.nf.offline_tip')),
     field(t('gui.nf.containers'), el('div', { class: 'f inline' }, cont, dl), t('gui.nf.containers_help')),
