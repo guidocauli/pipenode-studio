@@ -53,10 +53,29 @@ func TestExportNextflow(t *testing.T) {
 		if strings.Contains(nf, "enable.dsl") {
 			t.Errorf("%s: direttiva DSL non necessaria\n%s", name, nf)
 		}
-		for _, prof := range []string{"standard", "slurm", "htcondor"} {
-			if !strings.Contains(cfg, prof) {
+		for _, prof := range []string{"slurm", "htcondor", "conda", "docker", "test"} {
+			if !strings.Contains(cfg, prof+" ") {
 				t.Errorf("%s: profilo %s mancante", name, prof)
 			}
+		}
+		// struttura del template nf-core
+		slug := nfSlug(p.Name)
+		for _, f := range []string{".nf-core.yml", ".gitattributes", "LICENSE", "README.md", "CHANGELOG.md", "CITATIONS.md",
+			"conf/base.config", "conf/modules.config", "conf/test.config", "conf/test_full.config", "docs/README.md",
+			"docs/usage.md", "docs/output.md", "modules.json", "nf-test.config", "tests/default.nf.test",
+			"workflows/" + slug + ".nf", "subworkflows/local/utils_nfcore_" + slug + "_pipeline/main.nf",
+			"subworkflows/nf-core/utils_nfschema_plugin/main.nf"} {
+			if _, ok := files[f]; !ok {
+				t.Errorf("%s: %s mancante", name, f)
+			}
+		}
+		for f, c := range files {
+			if strings.Contains(c, nfTokName) || strings.Contains(c, nfTokDesc) || strings.Contains(c, nfTokAuthor) || strings.Contains(c, "TODO nf-core") {
+				t.Errorf("%s: segnaposto o TODO del template in %s", name, f)
+			}
+		}
+		if !strings.Contains(cfg, "params.outdir") || !strings.Contains(cfg, "input                      = null") {
+			t.Errorf("%s: parametri nf-core mancanti", name)
 		}
 		var schema map[string]interface{}
 		if err := json.Unmarshal([]byte(files["nextflow_schema.json"]), &schema); err != nil || schema["$defs"] == nil {
@@ -68,7 +87,8 @@ func TestExportNextflow(t *testing.T) {
 				t.Errorf("%s: bin/pns_%s.sh mancante", name, n.ID)
 			}
 			mod := files[nfModule(n.ID)]
-			if !strings.Contains(mod, "pns_"+sanitize(n.ID)+".sh") || !strings.Contains(files["main.nf"], "include { "+nfName(n.ID)+" }") {
+			if !strings.Contains(mod, "pns_"+sanitize(n.ID)+".sh") || !strings.Contains(files["workflows/"+slug+".nf"], "include { "+nfName(n.ID)+" }") ||
+				!strings.Contains(files["conf/modules.config"], "withName: '"+nfName(n.ID)+"'") || files[strings.TrimSuffix(nfModule(n.ID), "main.nf")+"meta.yml"] == "" {
 				t.Errorf("%s: il modulo del nodo %s non esegue il suo passo", name, n.ID)
 			}
 		}
@@ -89,7 +109,7 @@ func TestExportNextflow(t *testing.T) {
 		if b, err := lint.CombinedOutput(); err != nil || !strings.Contains(string(b), "had no errors") {
 			t.Errorf("%s: nextflow lint: %v\n%s", name, err, b)
 		}
-		cmd := exec.Command("nextflow", "-q", "run", "main.nf", "--publish_all", "true")
+		cmd := exec.Command("nextflow", "-q", "run", "main.nf", "--outdir", "results", "--publish_all", "true")
 		cmd.Dir = out
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: nextflow: %v\n%s", name, err, b)

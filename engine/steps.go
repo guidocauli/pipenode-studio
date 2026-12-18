@@ -65,7 +65,9 @@ func ExportSteps(p *Pipeline, version, format string) (map[string]string, error)
 	case FormatSnakemake:
 		files["Snakefile"] = snakefile(header, name, ids, parents, p)
 	case FormatNextflow:
-		nextflowFiles(files, header, name, ids, parents, p)
+		if err := nextflowFiles(files, version, header, name, ids, parents, p); err != nil {
+			return nil, err
+		}
 	case FormatDAGMan:
 		dag, subs := dagman(header, name, ids, parents, p)
 		files["pipeline.dag"] = dag
@@ -297,7 +299,7 @@ func stepsReadme(header, name, format string) string {
 		FormatNextflow:  "nextflow run main.nf   (-profile slurm | -profile htcondor)",
 	}[format]
 	if format == FormatNextflow {
-		return fmt.Sprintf(i18n.T("exp.readme_nf"), header, name, NextflowMinVersion)
+		return fmt.Sprintf(i18n.T("exp.readme_nf"), header, name, NfCoreToolsVersion, NextflowMinVersion)
 	}
 	return fmt.Sprintf(i18n.T("exp.readme"), header, name, run)
 }
@@ -320,7 +322,7 @@ func WriteSteps(files map[string]string, dir string) error {
 	return os.MkdirAll(filepath.Join(dir, "logs"), 0o755)
 }
 
-func nfName(id string) string { return "N_" + sanitize(id) }
+func nfName(id string) string { return "N_" + strings.ToUpper(sanitize(id)) }
 func nfVar(id string) string  { return "n_" + sanitize(id) }
 
 func groovyStr(s string) string {

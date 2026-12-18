@@ -190,7 +190,10 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 						w("%struncate -s -1 \"%s\" 2>/dev/null || true\n", indent, f)
 					}
 				} else {
-					w("%scp -- %s \"%s\" || fail %s\n", indent, bashWord(n.Path, nil, tmp), f, shq(n.ID))
+					// PNS_INPUT_<nodo> sostituisce il file (--input di Nextflow)
+					ov := "PNS_INPUT_" + id
+					w("%sif [ -n \"${%s:-}\" ]; then cp -- \"$%s\" \"%s\" || fail %s; else cp -- %s \"%s\" || fail %s; fi\n",
+						indent, ov, ov, f, shq(n.ID), bashWord(n.Path, nil, tmp), f, shq(n.ID))
 				}
 				w("%s%s=1\n", indent, portVar(n.ID, "out"))
 				files[n.ID+".out"] = f
@@ -262,6 +265,8 @@ func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlo
 					for _, a := range n.Args {
 						argv = append(argv, bashWord(a, argFiles, tmp))
 					}
+					// argomenti aggiunti dall'esterno (ext.args di Nextflow), divisi sugli spazi
+					argv = append(argv, "${PNS_EXT_ARGS:+$PNS_EXT_ARGS}")
 					if n.Conda != "" {
 						argv = append([]string{"dp_env_run", bashWord(n.Conda, nil, tmp)}, argv...)
 					}
@@ -991,6 +996,7 @@ func exportSubRef(ref, dir string) string {
 
 const condaBashFunc = `dp_env_run() { # ambiente conda del nodo: dp_env_run file.yml comando...
   local env=$1; shift
+  if [ "${PNS_ENV_ACTIVE:-0}" = 1 ]; then "$@"; return; fi # ambiente già attivato (profilo conda di Nextflow)
   local mm=${PNS_CONDA:-$(command -v micromamba || command -v mamba || command -v conda)}
   [ -n "$mm" ] || { echo "micromamba, mamba o conda non trovato" >&2; return 127; }
   local plat; case "$(uname -s)-$(uname -m)" in

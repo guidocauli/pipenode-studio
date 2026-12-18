@@ -1,0 +1,95 @@
+repository_type: pipeline
+
+nf_core_version: 4.2.2
+
+lint:
+  files_unchanged:
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/ISSUE_TEMPLATE/config.yml
+    - .github/ISSUE_TEMPLATE/feature_request.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/workflows/branch.yml
+    - .github/workflows/pr-comment.yml
+    - .github/workflows/linting.yml
+    - .github/.dockstore.yml
+    - .prettierignore
+    - assets/sendmail_template.txt
+    - docs/CONTRIBUTING.md
+    - .prettierignore
+    - CODE_OF_CONDUCT.md
+    - assets/nf-core-pnsxname_logo_light.png
+    - docs/images/nf-core-pnsxname_logo_light.png
+    - docs/images/nf-core-pnsxname_logo_dark.png
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - assets/email_template.txt
+    - docs/README.md
+  nextflow_config:
+    - process.cpus
+    - process.memory
+    - process.time
+    - custom_config
+    - params.custom_config_version
+    - params.custom_config_base
+    - manifest.name
+    - manifest.homePage
+  multiqc_config: false
+  files_exist:
+    - .github/ISSUE_TEMPLATE/bug_report.yml
+    - .github/ISSUE_TEMPLATE/feature_request.yml
+    - .github/PULL_REQUEST_TEMPLATE.md
+    - .github/.dockstore.yml
+    - docs/CONTRIBUTING.md
+    - assets/email_template.html
+    - assets/sendmail_template.txt
+    - assets/email_template.txt
+    - assets/multiqc_config.yml
+    - conf/igenomes.config
+    - conf/igenomes_ignored.config
+    - conf/igenomes.config
+    - .prettierignore
+    - .prettierrc.yml
+    - .github/workflows/branch.yml
+    - .github/workflows/nf-test.yml
+    - .github/actions/get-shards/action.yml
+    - .github/actions/nf-test/action.yml
+    - .github/workflows/pr-comment.yml
+    - .github/workflows/linting.yml
+    - CODE_OF_CONDUCT.md
+    - assets/nf-core-pnsxname_logo_light.png
+    - docs/images/nf-core-pnsxname_logo_light.png
+    - docs/images/nf-core-pnsxname_logo_dark.png
+    - .github/ISSUE_TEMPLATE/config.yml
+    - .github/workflows/awstest.yml
+    - .github/workflows/awsfulltest.yml
+  readme:
+    - nextflow_badge
+    - nextflow_badge
+    - nfcore_template_badge
+  included_configs: false
+
+template:
+  org: pipenode
+  name: pnsxname
+  description: PNSXDESC
+  author: PNSXAUTHOR
+  version: 1.0.0dev
+  force: true
+  outdir: /tmp/nft/tok
+  skip_features:
+    - github
+    - github_badges
+    - ci
+    - igenomes
+    - multiqc
+    - fastqc
+    - nf_core_configs
+    - is_nfcore
+    - seqera_platform
+    - gpu
+    - codespaces
+    - vscode
+    - code_linters
+    - email
+    - rocrate
+  is_nfcore: false

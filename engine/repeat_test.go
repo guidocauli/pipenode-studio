@@ -432,8 +432,8 @@ func TestLoopStepExports(t *testing.T) {
 				}
 			}
 		case FormatNextflow:
-			nf := nfSources(files)
-			for _, want := range []string{"maxRetries 2", "task.exitStatus in [75]", "Math.pow(2, task.attempt - 1)", "PNS_ATTEMPT=${task.attempt}"} {
+			nf := nfSources(files) + files["conf/modules.config"]
+			for _, want := range []string{"maxRetries = 2", "task.exitStatus in [75]", "Math.pow(2, task.attempt - 1)", "PNS_ATTEMPT=${task.attempt}"} {
 				if !strings.Contains(nf, want) {
 					t.Errorf("main.nf: %q assente\n%s", want, nf)
 				}

@@ -22,6 +22,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -88,7 +90,10 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 	}
 	// valori delle variabili come stringhe in un file di parametri: dalla riga
 	// di comando Nextflow convertirebbe "07" o "2.50" in numeri
-	vals := map[string]interface{}{"dir": p.Dir, "outdir": filepath.Join(base, "results"), "publish_all": false}
+	// le variabili sono già controllate (CheckParamValues): nf-schema non le
+	// riconvalida, perché qui sono stringhe
+	vals := map[string]interface{}{"dir": p.Dir, "outdir": filepath.Join(base, "results"), "publish_all": false,
+		"validate_params": false, "monochrome_logs": true}
 	env := os.Environ()
 	var secrets []string
 	for _, v := range p.Vars {
@@ -120,12 +125,13 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 	if err := os.WriteFile(paramsFile, pj, 0o644); err != nil {
 		return nil, err
 	}
+	profile := (&Runner{p: p, opt: opt}).cluster()
+	if profile == "" {
+		// in locale le richieste dei moduli non superano le risorse della macchina
+		cfgText += fmt.Sprintf("process.resourceLimits = [ cpus: %d, memory: '%d MB' ]\n", runtime.NumCPU(), maxInt(int(TotalMemory()>>20), 1024))
+	}
 	if err := os.WriteFile(cfg, []byte(cfgText), 0o644); err != nil {
 		return nil, err
-	}
-	profile := "standard"
-	if c := (&Runner{p: p, opt: opt}).cluster(); c != "" {
-		profile = c
 	}
 	work := filepath.Join(base, "work")
 	if p.Settings != nil && p.Settings.ClusterDir != "" {
@@ -136,7 +142,10 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 		work = filepath.Join(r.clusterDir(), "nextflow-work") // visibile dai nodi di calcolo
 	}
 	args := []string{"run", filepath.Join(proj, "main.nf"), "-resume", "-ansi-log", "false",
-		"-profile", profile, "-work-dir", work, "-c", cfg, "-params-file", paramsFile}
+		"-work-dir", work, "-c", cfg, "-params-file", paramsFile}
+	if profile != "" {
+		args = append(args, "-profile", profile)
+	}
 	if p.Settings != nil {
 		args = append(args, p.Settings.NextflowArgs...)
 	}
@@ -188,15 +197,15 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
 		for sc.Scan() {
 			l := sc.Text()
-			i := strings.Index(l, "Submitted process > ")
-			if i < 0 {
+			var name string
+			if i := strings.Index(l, "Submitted process > "); i >= 0 {
+				name = nfProcName(strings.TrimPrefix(l[i:], "Submitted process > "))
+			} else if m := nfTaskLineRe.FindStringSubmatch(l); m != nil {
+				name = nfProcName(m[1]) // Nextflow 26: "[PROCESS ab/123456] NOME (tag)"
+			} else {
 				continue
 			}
-			name := strings.TrimPrefix(l[i:], "Submitted process > ")
-			if j := strings.Index(name, " ("); j >= 0 {
-				name = name[:j]
-			}
-			if id, ok := byProc[strings.TrimSpace(name)]; ok {
+			if id, ok := byProc[name]; ok {
 				send(Result{Node: id, Mode: ModeFull, Status: StRunning, Job: "nextflow"})
 			}
 		}
@@ -333,11 +342,7 @@ func readTrace(path string, byProc map[string]string) []*nfTask {
 		if len(f) < len(col) {
 			continue // riga ancora in scrittura
 		}
-		name := get(f, "name")
-		if j := strings.Index(name, " ("); j >= 0 {
-			name = name[:j]
-		}
-		id, ok := byProc[name]
+		id, ok := byProc[nfProcName(get(f, "name"))]
 		if !ok {
 			continue
 		}
@@ -498,4 +503,18 @@ func tailLines(s string, n int) string {
 		ls = ls[len(ls)-n:]
 	}
 	return strings.Join(ls, "\n")
+}
+
+var nfTaskLineRe = regexp.MustCompile(`^\[PROCESS [0-9a-f]{2}/[0-9a-f]{6}\] (.+)$`)
+
+// nfProcName è il nome semplice del processo in una riga di Nextflow
+// ("PIPENODE_X:X:N_NODO (tag)" -> "N_NODO").
+func nfProcName(name string) string {
+	if j := strings.Index(name, " ("); j >= 0 {
+		name = name[:j]
+	}
+	if j := strings.LastIndex(name, ":"); j >= 0 {
+		name = name[j+1:]
+	}
+	return strings.TrimSpace(name)
 }
