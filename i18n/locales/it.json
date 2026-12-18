@@ -682,6 +682,8 @@
  "gui.cpu.full_input_note": "Il nodo richiede l'input completo: senza un comando di ricomposizione non viene diviso.",
  "gui.cpu.max": "Core massimi",
  "gui.cpu.max_help": "Core usabili dalla pipeline (questa macchina ne ha %d). Vuoto = tutti, condivisi con lo sweep.",
+ "gui.cpu.max_mem": "Memoria massima (MB)",
+ "gui.cpu.max_mem_help": "Memoria che i nodi con limite di memoria possono prenotare insieme; un nodo parte quando core e memoria liberi bastano. Vuoto = 90%% della memoria della macchina (%d MB).",
  "gui.cpu.meter": "core %d/%d",
  "gui.cpu.parts": " parti",
  "gui.cpu.program_cores": "Core del programma",

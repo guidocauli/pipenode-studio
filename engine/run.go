@@ -196,6 +196,7 @@ func Run(ctx context.Context, p *Pipeline, opt Options, cb func(Result)) (map[st
 			n = p.Settings.MaxCPUs
 		}
 		opt.Pool = NewCPUPool(n)
+		opt.Pool.SetMemory(PoolMemory(p))
 	}
 	if cb == nil {
 		cb = func(Result) {}
@@ -460,12 +461,12 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 		}
 	}
 	if need := r.cpuNeed(n, inPk); need > 0 {
-		got, err := r.opt.Pool.Acquire(ctx, need, r.prio[n.ID])
+		got, gotMem, err := r.opt.Pool.AcquireRes(ctx, need, r.memNeed(n), r.prio[n.ID])
 		if err != nil {
 			base.Status = StCancelled
 			return &Outcome{Result: base}
 		}
-		defer r.opt.Pool.Release(got)
+		defer r.opt.Pool.ReleaseRes(got, gotMem)
 		r.granted.Store(n.ID, got)
 	}
 

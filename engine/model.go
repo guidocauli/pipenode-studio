@@ -29,6 +29,7 @@ const (
 	TypeSub       = "subpipeline"
 	TypeLogic     = "logic"
 	TypeRepeat    = "repeat"
+	TypeNfCore    = "nfcore"
 )
 
 // Verifica della condizione di un nodo Ripeti.
@@ -91,6 +92,12 @@ type Settings struct {
 	Sandbox string `yaml:"sandbox,omitempty" json:"sandbox,omitempty"`
 	// MaxCPUs: core usabili dalla pipeline (0 = tutti).
 	MaxCPUs int `yaml:"max_cpus,omitempty" json:"max_cpus,omitempty"`
+	// MaxMemory: memoria (MB) che i nodi possono prenotare insieme (0 = 90% della macchina).
+	MaxMemory int `yaml:"max_memory,omitempty" json:"max_memory,omitempty"`
+	// MaxQueued: job del cluster in coda o in esecuzione insieme (0 = 1000).
+	// SubmitRate: sottomissioni al secondo (0 = 10).
+	MaxQueued  int     `yaml:"max_queued,omitempty" json:"max_queued,omitempty"`
+	SubmitRate float64 `yaml:"submit_rate,omitempty" json:"submit_rate,omitempty"`
 	// Stream: nel run completo le catene lineari di comandi girano come una pipe di sistema.
 	Stream bool `yaml:"stream,omitempty" json:"stream,omitempty"`
 	// Provenance: registra ogni run completo in .pipenode/runs (default attivo).
@@ -196,6 +203,19 @@ type Node struct {
 	Workers int    `yaml:"workers,omitempty" json:"workers,omitempty"`
 	// Batch: elementi eseguiti in sequenza in un solo job del cluster (0 o 1 = uno per job)
 	Batch int `yaml:"batch,omitempty" json:"batch,omitempty"`
+	// Array: sul cluster gli elementi (o i lotti) partono come un solo job array
+	// (Slurm --array, HTCondor queue N) invece che come job separati.
+	Array bool `yaml:"array,omitempty" json:"array,omitempty"`
+
+	// nfcore: pipeline Nextflow da eseguire (nf-core/<nome>, URL di un
+	// repository o cartella locale), revisione (tag, ramo o commit), parametri
+	// (--nome valore, come testo; il tipo viene da nextflow_schema.json),
+	// profili (-profile) e uso della copia scaricata per l'esecuzione offline.
+	NfPipeline string            `yaml:"nf_pipeline,omitempty" json:"nf_pipeline,omitempty"`
+	NfRevision string            `yaml:"nf_revision,omitempty" json:"nf_revision,omitempty"`
+	NfParams   map[string]string `yaml:"nf_params,omitempty" json:"nf_params,omitempty"`
+	NfProfile  string            `yaml:"nf_profile,omitempty" json:"nf_profile,omitempty"`
+	NfOffline  bool              `yaml:"nf_offline,omitempty" json:"nf_offline,omitempty"`
 
 	// subpipeline (e foreach con Body = pipeline)
 	Pipeline   string            `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`

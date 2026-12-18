@@ -180,6 +180,21 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 		go func(group []int) {
 			defer wg.Done()
 			defer func() { <-sem }()
+			// in locale ogni lotto prenota core e memoria nel pool, come un nodo
+			if n.Body != "pipeline" && !r.onCluster(n) && r.opt.Pool != nil {
+				mem := 0
+				if n.MemLimit > 0 {
+					mem = n.MemLimit
+				}
+				got, gotMem, err := r.opt.Pool.AcquireRes(ctx, maxInt(n.CPUs, 1), mem, r.prio[n.ID])
+				if err != nil {
+					for _, i := range group {
+						results[i] = itemResult{fail: err.Error(), code: -1}
+					}
+					return
+				}
+				defer r.opt.Pool.ReleaseRes(got, gotMem)
+			}
 			done := func(i int, ir itemResult) {
 				results[i] = ir
 				if keys != nil && ctx.Err() == nil {

@@ -682,6 +682,8 @@
  "gui.cpu.full_input_note": "The node needs the full input: without a recombination command it is not split.",
  "gui.cpu.max": "Maximum cores",
  "gui.cpu.max_help": "Cores the pipeline may use (this machine has %d). Empty = all, shared with the sweep.",
+ "gui.cpu.max_mem": "Maximum memory (MB)",
+ "gui.cpu.max_mem_help": "Memory that the nodes with a memory limit can reserve together; a node starts when enough free cores and memory are available. Empty = 90%% of the machine memory (%d MB).",
  "gui.cpu.meter": "cores %d/%d",
  "gui.cpu.parts": " parts",
  "gui.cpu.program_cores": "Program cores",

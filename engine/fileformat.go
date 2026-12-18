@@ -30,6 +30,11 @@
 //	   programmi con l'utente sbagliato.
 //	6  Unione riga per riga (mode: lines, join_sep). Solo valori e campi
 //	   nuovi: una versione precedente prenderebbe solo il primo ramo.
+//	7  Nodo nf-core (type: nfcore: nf_pipeline, nf_revision, nf_params,
+//	   nf_profile, nf_offline), job array (array), limiti di scheduling
+//	   (max_memory, max_queued, submit_rate). Tipo e campi nuovi: una
+//	   versione precedente non saprebbe eseguire il nodo o ignorerebbe i
+//	   limiti delle risorse.
 //
 // I gruppi di nodi (groups: id, name, desc, color, nodes, collapsed) sono
 // solo grafici e non cambiano la versione: una versione precedente li
@@ -49,7 +54,7 @@ import (
 )
 
 // FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
-const FormatVersion = 6
+const FormatVersion = 7
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
 type migration struct {
@@ -139,6 +144,14 @@ func migrate(root *yaml.Node) (int, error) {
 // RequiredFormat è la versione del formato più bassa che descrive la
 // pipeline: quella con cui si salva.
 func RequiredFormat(p *Pipeline) int {
+	if s := p.Settings; s != nil && (s.MaxMemory != 0 || s.MaxQueued != 0 || s.SubmitRate != 0) {
+		return 7
+	}
+	for _, n := range p.Nodes {
+		if n.Type == TypeNfCore || n.Array {
+			return 7
+		}
+	}
 	for _, n := range p.Nodes {
 		if n.Type == TypeMerge && n.Mode == MergeLines {
 			return 6

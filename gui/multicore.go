@@ -35,6 +35,7 @@ func (a *App) runOptions(mode string) engine.Options {
 	if a.p.Settings != nil && a.p.Settings.MaxCPUs > 0 {
 		opt.Parallel = a.p.Settings.MaxCPUs
 	} else {
+		a.pool.SetMemory(engine.PoolMemory(a.p))
 		opt.Pool = a.pool
 	}
 	return opt
@@ -87,6 +88,11 @@ func (a *App) maxCPUSetting(box *fyne.Container) {
 		set.MaxCPUs = int(v)
 		a.onEdit(false)
 	}), fmt.Sprintf(i18n.T("gui.cpu.max_help"), runtime.NumCPU())))
+	def := engine.PoolMemory(&engine.Pipeline{})
+	box.Add(field(i18n.T("gui.cpu.max_mem"), numEntry(float64(set.MaxMemory), strconv.Itoa(def), func(v float64, _ bool) {
+		set.MaxMemory = int(v)
+		a.onEdit(false)
+	}), fmt.Sprintf(i18n.T("gui.cpu.max_mem_help"), def)))
 }
 
 // startCoreMeter aggiorna l'indicatore dei core in uso mentre qualcosa gira.
