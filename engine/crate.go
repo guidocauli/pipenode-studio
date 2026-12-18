@@ -147,6 +147,13 @@ func CrateMetadata(rec *RunRecord) ([]byte, error) {
 		for p := range n.Outputs {
 			res = append(res, ref(dataID(n, p)))
 		}
+		for _, k := range sortedKeys(n.Reports) {
+			f := n.Reports[k]
+			e := jsonld{"@id": f, "@type": "File", "name": n.Name + " · " + k, "encodingFormat": reportFormat(f)}
+			dataEnts = append(dataEnts, e)
+			hasPart = append(hasPart, ref(f))
+			res = append(res, ref(f))
+		}
 		sort.Slice(res, func(i, j int) bool { return res[i]["@id"].(string) < res[j]["@id"].(string) })
 		if len(obj) > 0 {
 			act["object"] = obj
@@ -246,6 +253,9 @@ func ExportCrate(rec *RunRecord, dest string) error {
 			if d.Saved != "" {
 				files[d.Saved] = filepath.Join(rec.Dir, filepath.FromSlash(d.Saved))
 			}
+		}
+		for _, f := range n.Reports {
+			files[f] = filepath.Join(rec.Dir, filepath.FromSlash(f))
 		}
 	}
 	if strings.HasSuffix(strings.ToLower(dest), ".zip") {
@@ -414,4 +424,18 @@ func fileSHA256(path string) string {
 	h := sha256.New()
 	io.Copy(h, f)
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+func reportFormat(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".html":
+		return "text/html"
+	case ".json":
+		return "application/json"
+	case ".yml", ".yaml":
+		return "application/yaml"
+	case ".tsv":
+		return "text/tab-separated-values"
+	}
+	return "text/plain"
 }

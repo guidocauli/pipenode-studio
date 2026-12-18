@@ -54,6 +54,18 @@ func checkAt(p *Pipeline, depth int) []string {
 					probs = append(probs, fmt.Sprintf(i18n.T("eng.check.input_missing"), n.Name(), path))
 				}
 			}
+		case TypeNfCore:
+			if _, err := nextflowBin(); err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+			}
+			ref, err := ParseNfRef(r.subst(n.NfPipeline, nil), r.p.Dir)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+			} else if n.NfOffline && ref.Local == "" {
+				if _, _, err := ref.OfflineMain(r.subst(n.NfRevision, nil)); err != nil {
+					probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				}
+			}
 		case TypeCommand:
 			if n.Conda != "" {
 				probs = append(probs, checkConda(r, n)...)

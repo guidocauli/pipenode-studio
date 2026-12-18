@@ -344,7 +344,7 @@ func (n *Node) NumInputs() int {
 			return 2
 		}
 		return n.Inputs
-	case TypeCondition, TypeOutput, TypeForEach, TypeSub:
+	case TypeCondition, TypeOutput, TypeForEach, TypeSub, TypeNfCore:
 		return 1
 	}
 	return 0
@@ -372,7 +372,7 @@ func (n *Node) OutPorts() []string {
 	switch n.Type {
 	case TypeInput, TypeMerge, TypeLogic:
 		return []string{"out"}
-	case TypeCommand, TypeScript, TypeForEach, TypeSub, TypeRepeat:
+	case TypeCommand, TypeScript, TypeForEach, TypeSub, TypeRepeat, TypeNfCore:
 		return []string{"out", "err"}
 	case TypeCondition:
 		return []string{"true", "false"}
@@ -406,7 +406,7 @@ func (n *Node) BodyIsScript() bool {
 // CanRetry: il nodo ammette i tentativi ripetuti.
 func (n *Node) CanRetry() bool {
 	switch n.Type {
-	case TypeCommand, TypeScript, TypeForEach, TypeRepeat:
+	case TypeCommand, TypeScript, TypeForEach, TypeRepeat, TypeNfCore:
 		return true
 	}
 	return false
@@ -480,6 +480,15 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 		case TypeRepeat:
 			if err := n.checkRepeat(); err != nil {
 				return nil, fmt.Errorf("%s: %w", n.Name(), err)
+			}
+		case TypeNfCore:
+			if strings.TrimSpace(n.NfPipeline) == "" {
+				return nil, fmt.Errorf("%s: %s", n.Name(), i18n.T("eng.nfcore.no_pipeline"))
+			}
+			for k := range n.NfParams {
+				if !nfParamRe.MatchString(k) {
+					return nil, fmt.Errorf(i18n.T("eng.nfcore.bad_param_name"), n.Name(), k)
+				}
 			}
 		default:
 			return nil, fmt.Errorf(i18n.T("eng.model.bad_type"), n.ID, n.Type)

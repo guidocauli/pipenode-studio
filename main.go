@@ -98,6 +98,8 @@ func main() {
 		err = cmdManual(args)
 	case "galaxy":
 		err = cmdGalaxy(args)
+	case "nfcore":
+		code, err = cmdNfCore(args)
 	case "version", "--version", "-v":
 		fmt.Println(credits)
 		fmt.Println(i18n.T("cli.disclaimer"))

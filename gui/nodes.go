@@ -40,6 +40,7 @@ func paletteTypes() []paletteType {
 		{"foreach", i18n.T("node.type.foreach"), i18n.T("node.type.foreach_desc"), "∀"},
 		{"repeat", i18n.T("node.type.repeat"), i18n.T("node.type.repeat_desc"), "↻"},
 		{"subpipeline", i18n.T("node.type.sub"), i18n.T("node.type.sub_desc"), "▣"},
+		{"nfcore", i18n.T("node.type.nfcore"), i18n.T("node.type.nfcore_desc"), "nf"},
 	}
 }
 
@@ -105,6 +106,8 @@ func defaultNode(typ string) *engine.Node {
 		n.Input, n.Output, n.Test = "stdin", "stdout", engine.TestConverged
 	case "subpipeline":
 		n.Pipeline = ""
+	case "nfcore":
+		n.NfPipeline = ""
 	}
 	return n
 }
@@ -208,6 +211,21 @@ func baseSummary(n *engine.Node) string {
 			return i18n.T("gui.node.no_pipeline")
 		}
 		return "▣ " + n.Pipeline
+	case "nfcore":
+		if n.NfPipeline == "" {
+			return i18n.T("gui.node.no_pipeline")
+		}
+		s := n.NfPipeline
+		if n.NfRevision != "" {
+			s += " " + n.NfRevision
+		}
+		if n.NfProfile != "" {
+			s += " · " + n.NfProfile
+		}
+		if n.NfOffline {
+			s += " · offline"
+		}
+		return s
 	}
 	return ""
 }

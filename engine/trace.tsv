@@ -1,0 +1,3 @@
+task_id	hash	name	process	tag	status	exit	attempt	workdir	start	realtime	peak_rss
+1	ab/123456	PIPE:FASTQC (s1)	PIPE:FASTQC	s1	COMPLETED	0	1	/w	0	10	0
+2	cd/654321	PIPE:MULTIQC	PIPE:MULTIQC	-	CACHED	0	1	/w	0	10	0

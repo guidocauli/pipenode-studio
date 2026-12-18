@@ -87,6 +87,7 @@ type nodeBlock struct {
 // Nextflow, DAGMan): il blocco esegue un solo tentativo, il cui numero arriva
 // in PNS_ATTEMPT, e un nodo non riuscito termina con il proprio codice.
 func exportBashPlan(p *Pipeline, version string, native bool) (string, []nodeBlock, error) {
+	p = LowerNfCore(p)
 	var blocks []nodeBlock
 	order, err := p.Validate()
 	if err != nil {

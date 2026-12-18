@@ -235,6 +235,15 @@ func (r *Runner) cpuNeed(n *Node, in *Packet) int {
 	case TypeForEach:
 		// gli elementi prenotano core e memoria uno per uno (execForEach)
 		return 0
+	case TypeNfCore:
+		// Nextflow esegue i processi in locale: core del nodo o tutti quelli
+		// della macchina (sul cluster prenota solo il processo principale)
+		if r.nfCluster(n) != "" {
+			return 1
+		}
+		if n.CPUs < 1 && r.opt.Pool != nil {
+			return r.opt.Pool.Total()
+		}
 	case TypeCommand, TypeScript:
 		if k := r.chunksFor(n, in); k > 1 {
 			need *= k

@@ -28,6 +28,7 @@ func TestNodeWizards(t *testing.T) {
 		"output":      func(n *engine.Node) {},
 		"subpipeline": func(n *engine.Node) { n.Pipeline = "other.pipe.yaml" },
 		"condition":   func(n *engine.Node) {},
+		"nfcore":      func(n *engine.Node) { n.NfPipeline = "nf-core/demo" },
 	}
 	for _, pt := range paletteTypes() {
 		before := len(a.p.Nodes)

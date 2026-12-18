@@ -35,6 +35,8 @@ var nodeIconBody = map[string]string{
 	"foreach": `<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><circle cx="5" cy="6" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="18" r="1.6" fill="C" stroke="none"/>`,
 	// Freccia circolare: ripetizione fino alla condizione.
 	"repeat": `<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 3.5v4h-4"/>`,
+	// Pipeline esterna: tre processi in fila dentro un riquadro tratteggiato.
+	"nfcore": `<rect x="2.5" y="5" width="19" height="14" rx="3" stroke-dasharray="3 2"/><circle cx="7" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="17" cy="12" r="1.8"/><path d="M8.8 12h1.4"/><path d="M13.8 12h1.4"/>`,
 	// Riquadro che contiene un piccolo grafo.
 	"subpipeline": `<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/><path d="M10.5 8.5H13a2.5 2.5 0 0 1 2.5 2.5v2.5"/>`,
 }

@@ -105,6 +105,8 @@ func (a *App) nodeWizard(typ string) *wizardCtl {
 		steps = a.wizRepeat(n)
 	case engine.TypeSub:
 		steps = a.wizSub(n)
+	case engine.TypeNfCore:
+		steps = a.wizNfCore(n)
 	default:
 		a.addNode(typ)
 		return nil

@@ -36,6 +36,7 @@ var pyMessages = []string{"secret", "no_conda", "no_file", "conda_create", "cond
 
 // ExportPython genera lo script Python equivalente alla pipeline (run completo).
 func ExportPython(p *Pipeline, version string) (string, error) {
+	p = LowerNfCore(p)
 	order, err := p.Validate()
 	if err != nil {
 		return "", err

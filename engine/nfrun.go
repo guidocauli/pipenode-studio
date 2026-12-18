@@ -128,7 +128,8 @@ func runNextflow(ctx context.Context, p *Pipeline, opt Options, cb func(Result))
 	profile := (&Runner{p: p, opt: opt}).cluster()
 	if profile == "" {
 		// in locale le richieste dei moduli non superano le risorse della macchina
-		cfgText += fmt.Sprintf("process.resourceLimits = [ cpus: %d, memory: '%d MB' ]\n", runtime.NumCPU(), maxInt(int(TotalMemory()>>20), 1024))
+		mem := maxInt(int(TotalMemory()>>20)*9/10, 1024)
+		cfgText += fmt.Sprintf("executor {\n    cpus = %d\n    memory = '%d MB'\n}\nprocess.resourceLimits = [ cpus: %d, memory: '%d MB' ]\n", runtime.NumCPU(), mem, runtime.NumCPU(), mem)
 	}
 	if err := os.WriteFile(cfg, []byte(cfgText), 0o644); err != nil {
 		return nil, err

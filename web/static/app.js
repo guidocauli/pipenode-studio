@@ -92,6 +92,7 @@ const TYPES = {
   foreach:   { name: t('node.type.foreach'),   ic: '∀',  color: '#e07bb0',            desc: t('node.type.foreach_desc') },
   repeat:    { name: t('node.type.repeat'),    ic: '↻',  color: '#f08a7a',            desc: t('node.type.repeat_desc') },
   subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
+  nfcore:    { name: t('node.type.nfcore'),    ic: 'nf', color: '#3fbf8f',            desc: t('node.type.nfcore_desc') },
 };
 
 // Icone dei tipi di nodo: gli stessi disegni della GUI nativa (gui/nodeicons.go).
@@ -105,6 +106,7 @@ const NODE_SVG = {
   output: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
   foreach: '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><circle cx="5" cy="6" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="18" r="1.6" fill="C" stroke="none"/>',
   repeat: '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 3.5v4h-4"/>',
+  nfcore: '<rect x="2.5" y="5" width="19" height="14" rx="3" stroke-dasharray="3 2"/><circle cx="7" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="17" cy="12" r="1.8"/><path d="M8.8 12h1.4"/><path d="M13.8 12h1.4"/>',
   subpipeline: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/><path d="M10.5 8.5H13a2.5 2.5 0 0 1 2.5 2.5v2.5"/>',
 };
 
@@ -202,14 +204,14 @@ function inPorts(n) {
     const k = n.body === 'pipeline' ? 1 : Math.max(1, n.inputs || 1);
     return Array.from({ length: k }, (_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
   }
-  if (n.type === 'condition' || n.type === 'output' || n.type === 'foreach' || n.type === 'subpipeline') return ['in'];
+  if (n.type === 'condition' || n.type === 'output' || n.type === 'foreach' || n.type === 'subpipeline' || n.type === 'nfcore') return ['in'];
   return [];
 }
 
 function outPorts(n) {
   switch (n.type) {
     case 'input': case 'merge': case 'logic': return ['out'];
-    case 'command': case 'script': case 'foreach': case 'subpipeline': case 'repeat': return ['out', 'err'];
+    case 'command': case 'script': case 'foreach': case 'subpipeline': case 'repeat': case 'nfcore': return ['out', 'err'];
     case 'condition': return ['true', 'false'];
   }
   return [];
@@ -222,7 +224,7 @@ const refNode = (r) => r.slice(0, r.lastIndexOf('.'));
 const refPort = (r) => r.slice(r.lastIndexOf('.') + 1);
 
 function newId(type) {
-  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub', repeat: 'rep' }[type];
+  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub', repeat: 'rep', nfcore: 'nf' }[type];
   let i = 1;
   while (nodeById(pre + i)) i++;
   return pre + i;
@@ -240,6 +242,7 @@ function defaults(type) {
     case 'foreach': return { split: 'lines', body: 'command', program: 'echo', args: ['{index}: {item}'], input: 'none', output: 'stdout', workers: 4 };
     case 'subpipeline': return { pipeline: '' };
     case 'repeat': return { body: 'command', program: 'sed', args: ['s/  */ /g'], input: 'stdin', output: 'stdout', test: 'converged' };
+    case 'nfcore': return { nf_pipeline: '' };
   }
   return {};
 }
@@ -434,6 +437,7 @@ function baseSummary(n) {
       (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
     case 'subpipeline': return '▣ ' + (n.pipeline || t('gui.node.no_pipeline'));
     case 'repeat': return '↻ ' + (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
+    case 'nfcore': return n.nf_pipeline ? [n.nf_pipeline, n.nf_revision, n.nf_profile ? '· ' + n.nf_profile : '', n.nf_offline ? '· offline' : ''].filter(Boolean).join(' ') : t('gui.node.no_pipeline');
   }
   return '';
 }
@@ -1147,12 +1151,15 @@ function renderInspector() {
     case 'repeat':
       box.append(...repeatFields(n));
       break;
+    case 'nfcore':
+      box.append(...nfcoreFields(n));
+      break;
     case 'output':
       box.append(field(t('gui.output.dest'), textInput(n, 'path', { mono: true, placeholder: '{dir}/risultato.txt' }),
         t('gui.output.dest_help')));
       break;
   }
-  if (['command', 'script', 'foreach', 'repeat'].includes(n.type)) box.append(...retryFields(n));
+  if (['command', 'script', 'foreach', 'repeat', 'nfcore'].includes(n.type)) box.append(...retryFields(n));
   if (['command', 'script'].includes(n.type) || (['foreach', 'repeat'].includes(n.type) && n.body !== 'pipeline') ||
     (n.type === 'input' && n.source === 'command')) box.append(...nodeRunAs(n));
   const conn = connectSelect(n);
@@ -2171,6 +2178,123 @@ async function varProps(v) {
   markDirty();
   renderVars();
   scheduleRun(0);
+}
+
+// ---------------------------------------------------------------- nf-core
+
+function nfParamsText(m) {
+  return Object.keys(m || {}).sort().map((k) => k + '=' + m[k]).join('\n');
+}
+
+function parseNfParams(s) {
+  const out = {};
+  for (let l of s.split('\n')) {
+    l = l.trim();
+    if (!l || l.startsWith('#')) continue;
+    const i = l.indexOf('=');
+    const k = (i < 0 ? l : l.slice(0, i)).trim().replace(/^--/, '');
+    if (k) out[k] = i < 0 ? '' : l.slice(i + 1).trim();
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+// nfcoreFields: pipeline (con il catalogo di nf-co.re), revisione, profili,
+// parametri (anche dal modulo dello schema), copia offline e report.
+function nfcoreFields(n) {
+  const list = el('datalist', { id: 'nf-catalog-' + n.id });
+  const revs = el('datalist', { id: 'nf-revs-' + n.id });
+  let catalog = [];
+  const fillRevs = () => {
+    revs.textContent = '';
+    const e = catalog.find((c) => 'nf-core/' + c.name === n.nf_pipeline);
+    for (const r of (e && e.releases) || []) revs.append(el('option', { value: r }));
+  };
+  const pipe = textInput(n, 'nf_pipeline', { mono: true, placeholder: 'nf-core/rnaseq', onChange: () => { fillRevs(); onEdit(n); } });
+  pipe.setAttribute('list', list.id);
+  pipe.addEventListener('focus', async () => {
+    if (catalog.length) return;
+    try {
+      const r = await apiJSON('/api/nfcore/catalog', { query: '' });
+      if (r.error) return;
+      catalog = r.pipelines || [];
+      for (const c of catalog) list.append(el('option', { value: 'nf-core/' + c.name, text: (c.releases && c.releases[0] ? c.releases[0] + ' · ' : '') + c.description }));
+      fillRevs();
+    } catch (e) { /* catalogo non raggiungibile: si scrive a mano */ }
+  });
+  const rev = textInput(n, 'nf_revision', { mono: true, placeholder: t('gui.nf.rev_ph') });
+  rev.setAttribute('list', revs.id);
+  const ta = el('textarea', { spellcheck: 'false', rows: 5, placeholder: 'genome=GRCh38\naligner=star_salmon',
+    oninput: (ev) => { n.nf_params = parseNfParams(ev.target.value); onEdit(n); } });
+  ta.value = nfParamsText(n.nf_params);
+  const form = el('div', {});
+  const status = el('div', { class: 'substatus' });
+  const loadForm = async () => {
+    form.textContent = '';
+    status.className = 'substatus';
+    status.textContent = t('gui.nf.loading_schema');
+    let r;
+    try { r = await apiJSON('/api/nfcore/schema', { pipeline: n.nf_pipeline || '', revision: n.nf_revision || '', dir: S.p.dir || '' }); } catch (e) { r = { error: e.message }; }
+    if (r.error) { status.className = 'substatus bad'; status.textContent = r.error; return; }
+    status.textContent = r.title || '';
+    let group = null;
+    for (const p of r.params) {
+      if (p.hidden && !(n.nf_params && n.nf_params[p.name])) continue;
+      if (p.group !== group) { group = p.group; form.append(el('h4', { text: group || t('gui.nf.params') })); }
+      const set = (v) => {
+        n.nf_params = n.nf_params || {};
+        if (v === '') delete n.nf_params[p.name]; else n.nf_params[p.name] = v;
+        if (!Object.keys(n.nf_params).length) delete n.nf_params;
+        ta.value = nfParamsText(n.nf_params);
+        onEdit(n);
+      };
+      const cur = (n.nf_params && n.nf_params[p.name]) || '';
+      let ctl;
+      if ((p.enum && p.enum.length) || p.type === 'boolean') {
+        const opts = p.type === 'boolean' ? ['true', 'false'] : p.enum;
+        ctl = el('select', { onchange: (ev) => set(ev.target.value) },
+          [el('option', { value: '', text: p.default ? t('gui.nf.default').replace('%s', p.default) : '—' })].concat(opts.map((o) => el('option', { value: o, text: o }))));
+        ctl.value = cur;
+      } else {
+        ctl = el('input', { type: 'text', value: cur, placeholder: p.default || '', spellcheck: 'false', style: 'font-family: var(--mono)',
+          oninput: (ev) => set(ev.target.value.trim()) });
+      }
+      let help = p.description || '';
+      if (p.name === 'input') help += ' ' + t('gui.nf.input_help');
+      if (p.name === 'outdir') help += ' ' + t('gui.nf.outdir_help');
+      form.append(field(p.name + (p.required ? ' *' : '') + '  (' + (p.format || p.type || 'string') + ')', ctl, help.trim()));
+    }
+  };
+  const cont = el('select', {}, ['none', 'singularity', 'docker'].map((v) => el('option', { value: v, text: v })));
+  const dl = el('button', { text: t('gui.nf.download'), title: t('gui.nf.download_tip'), onclick: async () => {
+    status.className = 'substatus';
+    status.textContent = '…';
+    let r;
+    try { r = await apiJSON('/api/nfcore/download', { pipeline: n.nf_pipeline || '', revision: n.nf_revision || '', containers: cont.value, dir: S.p.dir || '' }); } catch (e) { r = { error: e.message }; }
+    if (r.error) { status.className = 'substatus bad'; status.textContent = r.error; return; }
+    status.textContent = t('gui.nf.offline_ok').replace('%s', r.dir);
+  } });
+  const out = [
+    field(t('gui.nf.pipeline'), el('div', {}, pipe, list), t('gui.nf.pipeline_help')),
+    el('div', { class: 'f inline' },
+      el('div', {}, el('label', { text: t('gui.nf.revision'), title: t('gui.nf.rev_help') }), rev, revs),
+      el('div', {}, el('label', { text: t('gui.nf.profile'), title: t('gui.nf.profile_help') }), textInput(n, 'nf_profile', { mono: true, placeholder: 'docker' }))),
+    el('h4', { text: t('gui.nf.sec_params') }),
+    field(t('gui.nf.params'), ta, t('gui.nf.params_help')),
+    el('button', { text: t('gui.nf.params_form'), title: t('gui.nf.params_form_tip'), onclick: loadForm }),
+    status, form,
+    field(t('gui.nf.args'), argsInput(n), t('gui.nf.args_help')),
+    el('h4', { text: t('gui.nf.sec_offline') }),
+    boolBox(n, 'nf_offline', t('gui.nf.offline'), t('gui.nf.offline_tip')),
+    field(t('gui.nf.containers'), el('div', { class: 'f inline' }, cont, dl), t('gui.nf.containers_help')),
+  ];
+  const res = S.results[n.id];
+  if (res && res.reports) {
+    out.push(el('h4', { text: t('gui.nf.sec_reports') }));
+    for (const [k, label] of [['multiqc', 'gui.nf.rep_multiqc'], ['report', 'gui.nf.rep_report'], ['timeline', 'gui.nf.rep_timeline'], ['dag', 'gui.nf.rep_dag'], ['outdir', 'gui.nf.rep_outdir']]) {
+      if (res.reports[k]) out.push(field(t(label), el('code', { text: res.reports[k] })));
+    }
+  }
+  return out;
 }
 
 // subFields: riferimento della sotto-pipeline (file o modulo), stato e parametri.

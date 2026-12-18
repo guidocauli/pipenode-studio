@@ -93,6 +93,10 @@ type Result struct {
 	CPU    float64 `json:"cpu_ms,omitempty"`
 	MaxRSS int64   `json:"max_rss,omitempty"`
 	Cores  int     `json:"cores,omitempty"`
+
+	// Reports: report di un nodo nf-core (MultiQC, esecuzione, timeline…),
+	// chiave -> percorso del file.
+	Reports map[string]string `json:"reports,omitempty"`
 }
 
 // Outcome è il risultato interno completo di un nodo.
@@ -158,6 +162,7 @@ type Runner struct {
 	jobq      *jobQueue // controllo della coda del cluster
 	spillMu   sync.Mutex
 	spills    []string // output di elementi su disco, cancellati a fine run
+	sends     sync.Map // id nodo -> func(Result): avanzamento durante l'esecuzione
 }
 
 // Run esegue la pipeline. cb riceve ogni risultato appena pronto (anche "running").
@@ -415,6 +420,11 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 		base.Message = i18n.T("eng.msg.effects")
 		return &Outcome{Result: base}
 	}
+	if n.Type == TypeNfCore && r.opt.Mode != ModeFull {
+		base.Status = StWaiting
+		base.Message = i18n.T("eng.nfcore.full_only")
+		return &Outcome{Result: base}
+	}
 	if r.opt.Mode != ModeFull && r.previewBlocked(n) {
 		base.Status = StWaiting
 		base.Message = fmt.Sprintf(i18n.T("eng.runas.preview"), r.runAs(n).User)
@@ -423,7 +433,7 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 
 	// Cache.
 	key, dkey := "", ""
-	cacheable := r.opt.Cache != nil && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.runAs(n) == nil && r.chains[n.ID] == nil
+	cacheable := r.opt.Cache != nil && n.Type != TypeNfCore && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.runAs(n) == nil && r.chains[n.ID] == nil
 	if cacheable {
 		key, err = r.cacheKey(n, ins)
 		if err != nil {
@@ -478,6 +488,8 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 	run := base
 	run.Status = StRunning
 	send(run)
+	r.sends.Store(n.ID, send)
+	defer r.sends.Delete(n.ID)
 
 	t0 := time.Now()
 	var oc *Outcome
@@ -689,6 +701,8 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return r.execRepeat(ctx, n, ins, sample)
 	case TypeSub:
 		return r.execSub(ctx, n, ins[0].pkt, nil, sample)
+	case TypeNfCore:
+		return r.execNfCore(ctx, n, ins)
 	case TypeLogic:
 		return r.execLogic(n, ins, sample)
 	case TypeMerge:

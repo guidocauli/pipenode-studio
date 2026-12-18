@@ -60,6 +60,7 @@ type cwlGen struct {
 
 // ExportCWL traduce la pipeline in CWL v1.2.
 func ExportCWL(p *Pipeline, version string) (*CWLExport, error) {
+	p = LowerNfCore(p)
 	order, err := p.Validate()
 	if err != nil {
 		return nil, err

@@ -59,6 +59,10 @@ type NodeRecord struct {
 	// Stderr: inizio dello stderr di un nodo non riuscito; Job: job del cluster o task di Nextflow
 	Stderr string `json:"stderr,omitempty"`
 	Job    string `json:"job,omitempty"`
+	// Reports: report di un nodo nf-core salvati con il run (chiave -> file
+	// relativo alla cartella del run); Outdir: cartella dei risultati.
+	Reports map[string]string `json:"reports,omitempty"`
+	Outdir  string            `json:"outdir,omitempty"`
 }
 
 type Digest struct {
@@ -223,6 +227,12 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			default:
 				nr.Command = i18n.T("eng.prov.file") + n.Path
 			}
+		case TypeNfCore:
+			nr.Command = NfCommand(n)
+			nr.Tool = "nextflow"
+			if b := os.Getenv("PNS_NEXTFLOW"); b != "" {
+				nr.Tool = b
+			}
 		case TypeSub, TypeForEach, TypeRepeat:
 			nr.Command = summaryLine(n)
 			// sotto-pipeline o modulo: il file e la versione usati davvero
@@ -256,6 +266,24 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			nr.Attempt, nr.Iterations = r.Attempt, r.Iterations
 			nr.StartMs, nr.CPUMs, nr.MaxRSS, nr.Cores = r.Start, r.CPU, r.MaxRSS, r.Cores
 			nr.Job = r.Job
+			for k, src := range r.Reports {
+				if k == ReportOutdir {
+					nr.Outdir = src
+					continue
+				}
+				st, err := os.Stat(src)
+				if err != nil || st.IsDir() || st.Size() > maxSavedReport {
+					continue
+				}
+				name := filepath.Join("reports", n.ID, k+"-"+filepath.Base(src))
+				if os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755) == nil &&
+					copyPacket(&Packet{File: src, Size: st.Size()}, filepath.Join(dir, name)) == nil {
+					if nr.Reports == nil {
+						nr.Reports = map[string]string{}
+					}
+					nr.Reports[k] = filepath.ToSlash(name)
+				}
+			}
 			if r.Status == StError && r.Err != nil {
 				nr.Stderr = r.Err.Text
 				if len(nr.Stderr) > maxRecordStderr {
@@ -296,6 +324,9 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 	}
 	return rec, nil
 }
+
+// maxSavedReport: dimensione massima di un report nf-core salvato con il run.
+const maxSavedReport = 64 << 20
 
 // maxRecordStderr: byte di stderr conservati nello storico per un nodo non riuscito.
 const maxRecordStderr = 8 << 10
