@@ -166,6 +166,27 @@ func (r *Runner) execForEach(ctx context.Context, n *Node, ip inPkt, sample bool
 	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, workers)
+	if n.Array && n.Body != "pipeline" && r.onCluster(n) {
+		// tutti i lotti come compiti di un job array
+		var groups [][]int
+		for b := 0; b < len(todo); b += batch {
+			e := b + batch
+			if e > len(todo) {
+				e = len(todo)
+			}
+			groups = append(groups, todo[b:e])
+		}
+		var mu sync.Mutex
+		r.runArray(ctx, n, items, groups, func(i int, ir itemResult) {
+			mu.Lock()
+			results[i] = ir
+			mu.Unlock()
+			if keys != nil && ctx.Err() == nil {
+				r.saveItem(n, keys[i], ir)
+			}
+		})
+		todo = nil
+	}
 	for b := 0; b < len(todo); b += batch {
 		if ctx.Err() != nil {
 			break

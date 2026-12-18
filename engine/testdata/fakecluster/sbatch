@@ -1,5 +1,5 @@
 #!/bin/bash
-# PipeNode Studio — finto sbatch per i test: esegue il job in background.
+# PipeNode Studio — finto sbatch per i test: esegue il job (o il job array) in background.
 d=${FAKE_CLUSTER:?}
 mkdir -p "$d"
 # numero del job sotto lock: i nodi si sottomettono in parallelo
@@ -8,10 +8,25 @@ id=$(( $(cat "$d/next" 2>/dev/null || echo 100) + 1 )); echo $id > "$d/next"
 flock -u 9; exec 9>&-
 script="${@: -1}"
 printf '%s\n' "$@" > "$d/$id.args"
-echo PENDING > "$d/$id.state"
-( sleep 0.3; [ -f "$d/$id.cancel" ] && { rm -f "$d/$id.state"; exit; }
-  echo RUNNING > "$d/$id.state"
-  if [ -n "$FAKE_NO_RC" ]; then head -n -1 "$script" | bash > "$d/$id.log" 2>&1  # job ucciso: niente codice di uscita
-  else bash "$script" > "$d/$id.log" 2>&1; fi
-  rm -f "$d/$id.state" ) >/dev/null 2>&1 &
+ls "$d"/*.state 2>/dev/null | wc -l >> "$d/queued.log"  # job già in coda al momento della sottomissione
+array=""
+for a in "$@"; do case "$a" in
+  --array=*) array=${a#--array=};;
+  --export=*PNS_ARRAY_OFFSET=*) export PNS_ARRAY_OFFSET=${a##*PNS_ARRAY_OFFSET=};;
+esac; done
+run_one() { # run_one id-del-task [indice]
+  local jid=$1 idx=$2
+  echo PENDING > "$d/$jid.state"
+  ( sleep 0.3; [ -f "$d/$id.cancel" ] && { rm -f "$d/$jid.state"; exit; }
+    echo RUNNING > "$d/$jid.state"
+    if [ -n "$FAKE_NO_RC" ]; then head -n -1 "$script" | SLURM_ARRAY_TASK_ID=$idx bash > "$d/$jid.log" 2>&1  # job ucciso: niente codice di uscita
+    else SLURM_ARRAY_TASK_ID=$idx bash "$script" > "$d/$jid.log" 2>&1; fi
+    rm -f "$d/$jid.state" ) >/dev/null 2>&1 &
+}
+if [ -n "$array" ]; then
+  range=${array%%%*}; lo=${range%-*}; hi=${range#*-}
+  for ((i=lo; i<=hi; i++)); do run_one "${id}_$i" "$i"; done
+else
+  run_one "$id" ""
+fi
 echo "$id"

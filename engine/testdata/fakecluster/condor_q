@@ -1,4 +1,13 @@
 #!/bin/bash
-d=${FAKE_CLUSTER:?}; id=${1%.0}
-[ -f "$d/$id.state" ] && echo "$(cat "$d/$id.state") undefined"
+# finto condor_q CLUSTER... -af:t ClusterId ProcId JobStatus HoldReason
+d=${FAKE_CLUSTER:?}
+for a in "$@"; do
+  case "$a" in -*|ClusterId|ProcId|JobStatus|HoldReason) continue;; esac
+  c=${a%%.*}
+  for f in "$d/$c".*.state "$d/$c.state"; do
+    [ -f "$f" ] || continue
+    b=$(basename "$f" .state); p=${b#*.}; [ "$p" = "$b" ] && p=0
+    printf '%s\t%s\t%s\tundefined\n' "$c" "$p" "$(cat "$f")"
+  done
+done
 exit 0

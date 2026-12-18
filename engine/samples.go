@@ -288,6 +288,19 @@ func (r *Runner) runBatchIdx(ctx context.Context, n *Node, its []item, idx []int
 		return failAll(err.Error())
 	}
 	defer os.RemoveAll(base)
+	script, dirs, err := r.writeBatch(n, its, idx, base, "batch.sh")
+	if err != nil {
+		return failAll(err.Error())
+	}
+	nb := *n
+	nb.Timeout = n.Timeout * float64(len(its))
+	pr := r.runProc(ctx, &nb, []string{"sh", script}, nil, false)
+	return r.collectBatch(n, dirs, pr)
+}
+
+// writeBatch scrive lo script che esegue gli elementi its uno dopo l'altro
+// (nella cartella base, con una sottocartella per elemento).
+func (r *Runner) writeBatch(n *Node, its []item, idx []int, base, name string) (string, []string, error) {
 	var sh strings.Builder
 	sh.WriteString("#!/bin/sh\n")
 	dirs := make([]string, len(its))
@@ -295,11 +308,11 @@ func (r *Runner) runBatchIdx(ctx context.Context, n *Node, its []item, idx []int
 		tmp := filepath.Join(base, fmt.Sprintf("item%d", idx[i]+1))
 		dirs[i] = tmp
 		if err := os.MkdirAll(tmp, 0o755); err != nil {
-			return failAll(err.Error())
+			return "", nil, err
 		}
 		inF := filepath.Join(tmp, "in")
 		if err := os.WriteFile(inF, it.text, 0o644); err != nil {
-			return failAll(err.Error())
+			return "", nil, err
 		}
 		extra := itemExtra(it, idx[i])
 		extra["tmp"], extra["in"], extra["cpus"] = tmp, inF, strconv.Itoa(maxInt(n.CPUs, 1))
@@ -308,7 +321,7 @@ func (r *Runner) runBatchIdx(ctx context.Context, n *Node, its []item, idx []int
 		}
 		argv, err := r.buildArgv(n, n.Body == "script", tmp, extra)
 		if err != nil {
-			return failAll(err.Error())
+			return "", nil, err
 		}
 		q := make([]string, len(argv))
 		for j, a := range argv {
@@ -321,14 +334,18 @@ func (r *Runner) runBatchIdx(ctx context.Context, n *Node, its []item, idx []int
 		fmt.Fprintf(&sh, "%s < %s > %s 2> %s\necho $? > %s\n", strings.Join(q, " "), stdin,
 			shq(filepath.Join(tmp, "stdout")), shq(filepath.Join(tmp, "stderr")), shq(filepath.Join(tmp, "rc")))
 	}
-	script := filepath.Join(base, "batch.sh")
+	script := filepath.Join(base, name)
 	if err := os.WriteFile(script, []byte(sh.String()), 0o755); err != nil {
-		return failAll(err.Error())
+		return "", nil, err
 	}
-	nb := *n
-	nb.Timeout = n.Timeout * float64(len(its))
-	pr := r.runProc(ctx, &nb, []string{"sh", script}, nil, false)
-	for i := range its {
+	return script, dirs, nil
+}
+
+// collectBatch legge i risultati degli elementi di un lotto; pr è l'esito
+// del job o del processo che li ha eseguiti.
+func (r *Runner) collectBatch(n *Node, dirs []string, pr procResult) []itemResult {
+	res := make([]itemResult, len(dirs))
+	for i := range dirs {
 		tmp := dirs[i]
 		ir := itemResult{}
 		ir.out, _ = os.ReadFile(filepath.Join(tmp, "stdout"))

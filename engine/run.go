@@ -154,6 +154,8 @@ type Runner struct {
 	ckptKeep sync.Map // chiavi del checkpoint usate o scritte in questo run
 	// itemsDone: elementi dei Per ogni riusciti in questo run (chiave → itemResult)
 	itemsDone sync.Map
+	queueOnce sync.Once
+	jobq      *jobQueue // controllo della coda del cluster
 }
 
 // Run esegue la pipeline. cb riceve ogni risultato appena pronto (anche "running").

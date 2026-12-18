@@ -1,2 +1,2 @@
 #!/bin/bash
-d=${FAKE_CLUSTER:?}; rm -f "$d/${1%.0}.state"
+d=${FAKE_CLUSTER:?}; c=${1%%.*}; rm -f "$d/$c".*.state "$d/$c.state"

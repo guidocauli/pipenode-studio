@@ -1,3 +1,10 @@
 #!/bin/bash
-# finto sacct: stato finale o TotalCPU|MaxRSS
-case "$*" in *TotalCPU*) echo "00:01.500|2048K"; echo "00:00.100|51200K";; *) echo COMPLETED;; esac
+# finto sacct: stato finale (JobID|State) o TotalCPU|MaxRSS
+case "$*" in
+  *TotalCPU*) echo "00:01.500|2048K"; echo "00:00.100|51200K";;
+  *JobID,State*)
+    while [ $# -gt 0 ]; do case "$1" in -j) ids=$2; shift;; esac; shift; done
+    IFS=, read -ra list <<< "$ids"
+    for id in "${list[@]}"; do echo "$id|COMPLETED"; done;;
+  *) echo COMPLETED;;
+esac

@@ -12,7 +12,6 @@ package engine
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -162,10 +161,17 @@ func (r *Runner) runJob(ctx context.Context, n *Node, argv []string, stdin *Pack
 	if err := os.WriteFile(script, []byte(sb.String()), 0o755); err != nil {
 		return procResult{err: err, code: -1}
 	}
+	jq := r.queue()
+	if err := jq.acquire(ctx, 1); err != nil {
+		return procResult{err: err, code: -1}
+	}
+	defer jq.release(1)
 	job, err := r.submit(ctx, n, dir, script)
 	if err != nil {
 		return procResult{err: err, code: -1}
 	}
+	jq.track(job.id)
+	defer jq.untrack(job.id)
 	ns := r.statsFor(n.ID)
 	ns.mu.Lock()
 	ns.jobs = append(ns.jobs, job.kind+" "+job.id)
@@ -335,7 +341,7 @@ func (r *Runner) waitJob(ctx context.Context, n *Node, job clusterJob, rc string
 		if _, err := os.Stat(rc); err == nil {
 			return last, nil
 		}
-		st, err := r.queryJob(ctx, job)
+		st, err := r.queue().state(ctx, job.id)
 		if err != nil {
 			// un errore temporaneo del gestore non ferma il nodo
 			if fails++; fails > 10 {
@@ -370,59 +376,6 @@ func (r *Runner) waitJob(ctx context.Context, n *Node, job clusterJob, rc string
 		case <-t.C:
 		}
 	}
-}
-
-func (r *Runner) queryJob(ctx context.Context, job clusterJob) (jobState, error) {
-	switch job.kind {
-	case ClusterSlurm:
-		out, err := clusterCmd(ctx, "squeue", "-h", "-j", job.id, "-o", "%T")
-		if err != nil {
-			// un job già uscito dalla coda dà errore con alcune versioni
-			if strings.Contains(err.Error(), "Invalid job id") {
-				return jobState{gone: true, text: slurmFinal(ctx, job.id)}, nil
-			}
-			return jobState{}, err
-		}
-		s := strings.TrimSpace(out)
-		switch {
-		case s == "":
-			return jobState{gone: true, text: slurmFinal(ctx, job.id)}, nil
-		case s == "PENDING" || s == "CONFIGURING" || s == "REQUEUED":
-			return jobState{queued: true, text: s}, nil
-		default:
-			return jobState{running: true, text: s}, nil
-		}
-	case ClusterHTCondor:
-		out, err := clusterCmd(ctx, "condor_q", job.id, "-af", "JobStatus", "HoldReason")
-		if err != nil {
-			return jobState{}, err
-		}
-		f := strings.Fields(out)
-		if len(f) == 0 {
-			return jobState{gone: true}, nil
-		}
-		switch f[0] {
-		case "1":
-			return jobState{queued: true, text: "IDLE"}, nil
-		case "2", "6":
-			return jobState{running: true, text: "RUNNING"}, nil
-		case "5":
-			return jobState{held: strings.Join(f[1:], " ")}, nil
-		case "3", "4":
-			return jobState{gone: true, text: map[string]string{"3": "REMOVED", "4": "COMPLETED"}[f[0]]}, nil
-		}
-		return jobState{running: true, text: f[0]}, nil
-	}
-	return jobState{}, errors.New(job.kind)
-}
-
-// slurmFinal è lo stato finale del job secondo sacct (se c'è).
-func slurmFinal(ctx context.Context, id string) string {
-	out, err := clusterCmd(ctx, "sacct", "-j", id, "-n", "-X", "-P", "-o", "State")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(strings.Split(out, "\n")[0])
 }
 
 func (r *Runner) cancelJob(job clusterJob) {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# finto condor_submit -terse file.sub
+# finto condor_submit -terse file.sub (anche "queue N" con $(Process))
 d=${FAKE_CLUSTER:?}; mkdir -p "$d"
 sub="${@: -1}"
 # numero del job sotto lock: i nodi si sottomettono in parallelo
@@ -8,6 +8,11 @@ id=$(( $(cat "$d/next" 2>/dev/null || echo 500) + 1 )); echo $id > "$d/next"
 flock -u 9; exec 9>&-
 cp "$sub" "$d/$id.sub"
 exe=$(sed -n 's/^executable = //p' "$sub")
-echo 1 > "$d/$id.state"
-( sleep 0.3; echo 2 > "$d/$id.state"; bash "$exe" >/dev/null 2>&1; rm -f "$d/$id.state" ) >/dev/null 2>&1 &
-echo "$id.0 - $id.0"
+args=$(sed -n 's/^arguments = //p' "$sub")
+n=$(sed -n 's/^queue \([0-9][0-9]*\)$/\1/p' "$sub"); n=${n:-1}
+for ((p=0; p<n; p++)); do
+  a=${args//\$(Process)/$p}
+  echo 1 > "$d/$id.$p.state"
+  ( sleep 0.3; echo 2 > "$d/$id.$p.state"; bash "$exe" $a >/dev/null 2>&1; rm -f "$d/$id.$p.state" ) >/dev/null 2>&1 &
+done
+echo "$id.0 - $id.$((n-1))"

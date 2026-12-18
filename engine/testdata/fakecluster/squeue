@@ -1,6 +1,10 @@
 #!/bin/bash
-# finto squeue: squeue -h -j ID -o %T
+# finto squeue: squeue -h -r -o "%i %T" -j ID[,ID...]
 d=${FAKE_CLUSTER:?}
-while [ $# -gt 0 ]; do case "$1" in -j) id=$2; shift;; esac; shift; done
-cat "$d/$id.state" 2>/dev/null
+echo x >> "$d/squeue.calls"
+while [ $# -gt 0 ]; do case "$1" in -j) ids=$2; shift;; esac; shift; done
+IFS=, read -ra list <<< "$ids"
+for id in "${list[@]}"; do
+  [ -f "$d/$id.state" ] && echo "$id $(cat "$d/$id.state")"
+done
 exit 0

@@ -147,6 +147,18 @@ func (a *App) clusterSetting(box *fyne.Container) {
 	box.Add(field(i18n.T("gui.cluster.args"), args, help))
 	box.Add(field(i18n.T("gui.cluster.dir"), entry(set.ClusterDir, "{dir}/.pipenode/cluster", true, func(s string) { set.ClusterDir = s; a.markDirty() }),
 		i18n.T("gui.cluster.dir_help")))
+	box.Add(row(
+		field(i18n.T("gui.cluster.max_queued"), numEntry(float64(set.MaxQueued), strconv.Itoa(engine.DefaultMaxQueued), func(v float64, _ bool) {
+			set.MaxQueued = clampInt(int(v), 0, 1000000)
+			a.markDirty()
+		}), i18n.T("gui.cluster.max_queued_help")),
+		field(i18n.T("gui.cluster.submit_rate"), numEntry(set.SubmitRate, strconv.FormatFloat(engine.DefaultSubmitRate, 'g', -1, 64), func(v float64, _ bool) {
+			if v < 0 {
+				v = 0
+			}
+			set.SubmitRate = v
+			a.markDirty()
+		}), i18n.T("gui.cluster.submit_rate_help"))))
 }
 
 // executorSetting: motore del run completo (PipeNode Studio o Nextflow) e

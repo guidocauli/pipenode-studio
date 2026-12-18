@@ -94,6 +94,10 @@ func (a *App) forEachInspector(box *fyne.Container, n *engine.Node) {
 				n.Batch = clampInt(int(v), 0, engine.MaxBatch)
 				a.onEdit(true)
 			}), i18n.T("gui.foreach.batch_help")))
+			arr := tipCheck(i18n.T("gui.foreach.array"), i18n.T("gui.foreach.array_help"), nil)
+			arr.SetChecked(n.Array)
+			arr.OnChanged = func(b bool) { n.Array = b; a.onEdit(true) }
+			box.Add(arr)
 		}
 	} else {
 		box.Add(row(field(i18n.T("gui.field.parallel"), numEntry(float64(n.Workers), "1", func(v float64, _ bool) { n.Workers = int(v); a.onEdit(true) }), i18n.T("gui.foreach.concat_help")), widget.NewLabel("")))
