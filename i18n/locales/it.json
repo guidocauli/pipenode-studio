@@ -1944,5 +1944,9 @@
  "eng.gx.jobs_total": "totale",
  "eng.gx.jobs_oversized": "%s: memoria assegnata %s, picco %s: la destinazione del server assegna molta più memoria di quella usata",
  "report.gx_jobs": "Job Galaxy — %s",
- "gui.gx.sec_jobs": "Job dell'ultimo run"
+ "gui.gx.sec_jobs": "Job dell'ultimo run",
+ "eng.gx.jobs_n": "job: %d",
+ "eng.gx.jobs_failed": "%d non riusciti",
+ "eng.gx.jobs_oversized_all": "Memoria assegnata dal server molto superiore al picco usato: %s (fino a %s assegnati, picco massimo %s).",
+ "gui.gx.jobs_legend": "Per tool: job, tempo reale, tempo CPU, picco di memoria / memoria assegnata."
 }

@@ -350,12 +350,12 @@ func (a *App) galaxyInspector(box *fyne.Container, n *engine.Node) {
 		if p := res.Reports[engine.ReportGxJobs]; p != "" {
 			if s, err := engine.GxJobsSummaryFile(p); err == nil && s.Total.Jobs > 0 {
 				box.Add(sectionLabel(i18n.T("gui.gx.sec_jobs")))
-				line := widget.NewLabel(s.Line())
+				line := widget.NewLabel(s.Line() + "\n" + i18n.T("gui.gx.jobs_legend"))
 				line.Wrapping = fyne.TextWrapWord
-				tbl := widget.NewLabel(s.Text())
-				tbl.TextStyle = fyne.TextStyle{Monospace: true}
+				tbl := widget.NewLabel(s.Compact())
+				tbl.Wrapping = fyne.TextWrapWord
 				box.Add(line)
-				box.Add(container.NewHScroll(tbl))
+				box.Add(tbl)
 			}
 		}
 	}

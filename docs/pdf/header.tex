@@ -66,3 +66,9 @@
 \renewcommand{\cftchapfont}{\sffamily\bfseries}
 \renewcommand{\cftchappagefont}{\sffamily\bfseries}
 \assignpagestyle{\chapter}{fancy}
+
+% Simboli assenti in DejaVu Serif (pulsanti citati nel testo): da DejaVu Sans.
+\usepackage{newunicodechar}
+\newfontfamily\pnssymbols{DejaVu Sans}
+\newunicodechar{⚙}{{\pnssymbols ⚙}}
+\newunicodechar{⚠}{{\pnssymbols ⚠}}

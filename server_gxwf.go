@@ -73,7 +73,7 @@ func (s *server) handleGxJobs(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, map[string]any{"summary": sum, "line": sum.Line(), "text": sum.Text()})
+	writeJSON(w, map[string]any{"summary": sum, "line": sum.Line(), "text": sum.Text(), "compact": sum.Compact()})
 }
 
 // handleGxCheck: verifica del workflow sul server o per Planemo.

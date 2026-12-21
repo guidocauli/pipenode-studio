@@ -2311,10 +2311,11 @@ function galaxyFields(n) {
       out.push(field(t(label), /^https?:/.test(v) ? el('a', { href: v, target: '_blank', rel: 'noopener', text: v }) : el('code', { text: v })));
     }
     if (res.reports.gx_jobs) {
-      const jobs = el('pre', {});
+      const jobs = el('div', { class: 'substatus' });
+      jobs.style.whiteSpace = 'pre-line';
       out.push(el('h4', { text: t('gui.gx.sec_jobs') }), jobs);
       apiJSON('/api/gxwf/jobs', { workflow: res.reports.gx_jobs }).then((r) => {
-        jobs.textContent = r.error ? r.error : r.line + '\n\n' + r.text;
+        jobs.textContent = r.error ? r.error : r.line + '\n\n' + r.compact;
       }).catch(() => {});
     }
   }

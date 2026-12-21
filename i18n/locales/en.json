@@ -1944,5 +1944,9 @@
  "eng.gx.jobs_total": "total",
  "eng.gx.jobs_oversized": "%s: memory allocated %s, peak %s: the server destination allocates much more memory than used",
  "report.gx_jobs": "Galaxy jobs — %s",
- "gui.gx.sec_jobs": "Jobs of the last run"
+ "gui.gx.sec_jobs": "Jobs of the last run",
+ "eng.gx.jobs_n": "jobs: %d",
+ "eng.gx.jobs_failed": "%d failed",
+ "eng.gx.jobs_oversized_all": "Memory allocated by the server much higher than the peak used: %s (up to %s allocated, maximum peak %s).",
+ "gui.gx.jobs_legend": "Per tool: jobs, wall time, CPU time, memory peak / allocated memory."
 }

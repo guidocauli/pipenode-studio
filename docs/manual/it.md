@@ -6,7 +6,7 @@ PipeNode Studio è un ambiente per la costruzione di **pipeline**, ovvero catene
 
 Durante la modifica, PipeNode Studio esegue la pipeline su un **campione** dei dati di ingresso e visualizza l'output di ciascun nodo. Una volta verificato il risultato, il **run completo** elabora l'intero insieme di dati e scrive i file di uscita.
 
-Una pipeline viene salvata in un file `.pipe.yaml` in formato testuale, che può essere posto sotto controllo di versione con git, eseguito da riga di comando, pianificato oppure esportato come script bash o come insieme di passi per make, Snakemake e HTCondor DAGMan.
+Una pipeline viene salvata in un file `.pipe.yaml` in formato testuale, che può essere posto sotto controllo di versione con git, eseguito da riga di comando, pianificato oppure esportato come script bash o Python, come insieme di passi per make, Snakemake e HTCondor DAGMan, come pipeline Nextflow sul template di nf-core, come workflow CWL o Galaxy. Una pipeline può inoltre includere, come nodi, pipeline nf-core e workflow Galaxy esistenti, eseguiti rispettivamente con Nextflow e su un server Galaxy.
 
 ### Concetti
 
@@ -429,10 +429,13 @@ Negli export (bash, Python, make, Snakemake, DAGMan, Nextflow, CWL, Galaxy) il n
 Da riga di comando:
 
 ```
-pipenode nfcore search rna                       # catalogo di nf-co.re
-pipenode nfcore params nf-core/rnaseq -r 3.28.0  # parametri della pipeline
+# catalogo di nf-co.re
+pipenode nfcore search rna
+# parametri della pipeline
+pipenode nfcore params nf-core/rnaseq -r 3.28.0
 pipenode nfcore download nf-core/rnaseq -r 3.28.0 --containers singularity
-pipenode nfcore node nf-core/rnaseq -r 3.28.0    # nodo YAML con i parametri obbligatori
+# nodo YAML con i parametri obbligatori
+pipenode nfcore node nf-core/rnaseq -r 3.28.0
 pipenode nfcore history analisi.pipe.yaml nf_rnaseq
 ```
 
@@ -474,7 +477,7 @@ In caso di errore il messaggio indica i job non riusciti con tool, codice di usc
 
 Con **Planemo (locale)** il workflow viene eseguito con `planemo run`, che avvia un Galaxy temporaneo su questa macchina e installa i tool dal ToolShed: non serve un account, ma il primo run richiede tempo e spazio su disco. Gli ingressi vengono descritti in un file `job.yml` (collezioni come liste) e le uscite vengono scaricate nella cartella del nodo. Requisiti: Planemo (`pip install planemo`) nel PATH o in `PNS_PLANEMO`.
 
-### Report, storico e RO-Crate
+### Report, job e RO-Crate
 
 Al termine l'ispettore presenta i collegamenti all'invocazione e alla history sul server, al report dell'invocazione (Markdown), ai job con tool, stato, tempi e metriche e all'RO-Crate dell'invocazione esportato da Galaxy, quando il server lo consente, oltre alla cronologia dei run del nodo.
 
@@ -487,12 +490,19 @@ Nel run completo i report vengono copiati nello storico e inclusi nell'RO-Crate 
 Negli export il nodo diventa un passo bash che esegue `pipenode galaxy run` con gli stessi ingressi, parametri e server: `pipenode` deve essere disponibile dove si esegue l'export.
 
 ```
-pipenode galaxy fetch https://usegalaxy.eu/published/workflow?id=…   # scarica il workflow
-pipenode galaxy inspect rnaseq-pe.ga                                 # ingressi, passi, uscite
-pipenode galaxy check rnaseq-pe.ga --server usegalaxy.it             # verifica sul server
-pipenode galaxy node rnaseq-pe.ga                                    # nodo YAML da inserire
-pipenode galaxy run rnaseq-pe.ga --input 'GTF file of annotation=genes.gtf' \
-    --input 'Collection paired FASTQ files=reads.txt' --param 'Strandedness=reverse' -o risultati
+# scarica il workflow da un server o da GitHub
+pipenode galaxy fetch 'https://usegalaxy.eu/published/workflow?id=…'
+# ingressi, passi e uscite; verifica sul server
+pipenode galaxy inspect rnaseq-pe.ga
+pipenode galaxy check rnaseq-pe.ga --server usegalaxy.it
+# nodo YAML da inserire in una pipeline
+pipenode galaxy node rnaseq-pe.ga
+# esecuzione con ingressi e parametri, uscite copiate in risultati/
+pipenode galaxy run rnaseq-pe.ga \
+    --input 'GTF file of annotation=genes.gtf' \
+    --input 'Collection paired FASTQ files=reads.txt' \
+    --param 'Strandedness=reverse' -o risultati
+# run precedenti del nodo gx_rnaseq
 pipenode galaxy history analisi.pipe.yaml gx_rnaseq
 ```
 
@@ -629,6 +639,8 @@ Le variabili segrete non vengono scritte nei file esportati: lo script le legge 
 **Pianifica** genera un servizio e un timer systemd (cadenza oraria, giornaliera, settimanale o un'espressione OnCalendar) e la riga crontab equivalente. **Installa** scrive le unità in `~/.config/systemd/user`. È possibile indicare un indirizzo per le notifiche via email, anche limitate ai soli errori, e una cartella da monitorare: in tal caso la pipeline viene eseguita a ogni nuovo file.
 
 ## Export verso Galaxy
+
+Il verso opposto, cioè l'esecuzione di un workflow Galaxy esistente come nodo della pipeline, è descritto in *Workflow Galaxy importati*.
 
 **Export → Workflow Galaxy (gxformat2)** traduce la pipeline in un workflow [Galaxy](https://galaxyproject.org) che utilizza i tool installati sul server. Il server predefinito è **usegalaxy.it**; **Server…** consente di aggiungere server personalizzati (l'istanza Galaxy del proprio istituto, un'istanza locale) e conserva la chiave API di ciascuno nel portachiavi di sistema. PipeNode Studio acquisisce l'elenco dei tool installati sul server selezionato (mantenuto in cache per un giorno; **Ricarica tool** lo aggiorna) e utilizza esclusivamente i tool disponibili.
 
@@ -784,6 +796,10 @@ Esegue la pipeline per più valori di una variabile e presenta affiancati gli ou
 ### nfcore
 
 `search` cerca nel catalogo di nf-co.re (`--refresh` lo rilegge, `--all` include le pipeline archiviate); `params` elenca i parametri di una pipeline per gruppo, con tipo, descrizione e default (`--all` include i nascosti); `download` prepara la copia per l'esecuzione offline (`--containers none|singularity|docker`; senza `-r` viene utilizzata l'ultima release); `node` stampa un nodo YAML pronto da inserire in una pipeline; `history` elenca i run di un nodo nf-core. Si veda *Pipeline nf-core*.
+
+### galaxy
+
+`servers`, `add`, `remove` e `key` gestiscono i server e le chiavi API; `tools` elenca i tool del server usati dall'export. Per i workflow importati: `inspect` mostra ingressi, passi e uscite; `check` verifica il workflow su un server (`--server`, con `--param etichetta=valore` per i parametri) o per Planemo (`--planemo`); `fetch` scarica un workflow da un URL; `node` stampa un nodo YAML pronto da inserire; `run` esegue il workflow con `--input etichetta=file` (per una collezione, un file con un percorso per riga) e `--param`, stampa i file delle uscite e, con `-o`, li copia in una cartella; `history` elenca i run di un nodo Galaxy. Si veda *Workflow Galaxy importati*.
 
 ### history, cache, lock, manual
 
@@ -1085,6 +1101,7 @@ Su un cluster, *Elementi per job* consente di eseguire più campioni in un solo 
 - **Dati reali**: sostituire i file in `data/` oppure utilizzare `-i` per il primo Input; per i FASTQ compressi, un nodo `seqkit` legge direttamente i file `.gz`.
 - **Cluster**: con il **Gestore di code** (capitolo *Esecuzione su cluster*) i nodi vengono sottomessi come job a Slurm o HTCondor direttamente da PipeNode Studio. L'ambiente viene creato sulla macchina di PipeNode Studio e i job lo utilizzano dallo stesso percorso: la variabile `PNS_CONDA_DIR` deve pertanto indicare una cartella del filesystem condiviso. In alternativa, l'export **Snakemake**, **HTCondor DAGMan**, **Nextflow** o **CWL** produce un passo per nodo che crea l'ambiente dal lockfile sulla macchina di esecuzione.
 - **Galaxy**: su usegalaxy.it è preferibile utilizzare direttamente i tool seqkit, samtools e bcftools del server; su un server amministrato in proprio i nodi vengono tradotti in tool wrapper.
+- **Pipeline e workflow esistenti**: un nodo **nf-core** (per esempio nf-core/rnaseq) o un nodo **Galaxy** con un workflow dell'Intergalactic Workflow Commission può sostituire una parte degli esempi, ricevendo il samplesheet o i file da un nodo a monte e passando l'elenco dei risultati ai nodi a valle.
 - **Riproducibilità**: lockfile sotto controllo di versione, `pipenode lock` a ogni aggiornamento degli strumenti, ed export RO-Crate del run da allegare a una pubblicazione o da depositare su WorkflowHub o Zenodo.
 
 ## Scorciatoie da tastiera

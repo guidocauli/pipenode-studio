@@ -94,6 +94,11 @@
    "after": "### Importazione e verifica",
    "image": "galaxynode",
    "caption": "Un workflow dell'Intergalactic Workflow Commission importato come nodo Galaxy: le porte corrispondono agli ingressi dati del workflow; nell'ispettore server, chiave API, verifica e parametri del workflow."
+  },
+  {
+   "after": "### Report, job e RO-Crate",
+   "image": "galaxyjobs",
+   "caption": "Il nodo Galaxy dopo il run del workflow di prova su usegalaxy.it: messaggio del nodo e riepilogo dei job per tool, con la segnalazione della memoria assegnata molto superiore al picco."
   }
  ],
  "en": [
@@ -191,6 +196,11 @@
    "after": "### Import and check",
    "image": "galaxynode",
    "caption": "An Intergalactic Workflow Commission workflow imported as a Galaxy node: the ports correspond to the data inputs of the workflow; in the inspector server, API key, check and workflow parameters."
+  },
+  {
+   "after": "### Reports, jobs and RO-Crate",
+   "image": "galaxyjobs",
+   "caption": "The Galaxy node after the run of the test workflow on usegalaxy.it: node message and job summary per tool, with the flag for memory allocated far above the peak."
   }
  ]
 }

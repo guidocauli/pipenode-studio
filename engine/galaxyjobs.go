@@ -201,3 +201,42 @@ func (s *GxJobsSummary) Text() string {
 	}
 	return b.String()
 }
+
+// Compact è il riepilogo per un pannello stretto: una riga per tool e una
+// nota unica per i tool con memoria sovradimensionata.
+func (s *GxJobsSummary) Compact() string {
+	var b strings.Builder
+	for _, t := range s.Tools {
+		parts := []string{t.Tool, i18n.T("eng.gx.jobs_n", t.Jobs)}
+		if t.Failed > 0 {
+			parts = append(parts, i18n.T("eng.gx.jobs_failed", t.Failed))
+		}
+		if t.WallS > 0 {
+			parts = append(parts, fmtSecs(t.WallS))
+		}
+		if t.CPUS > 0 {
+			parts = append(parts, "CPU "+fmtSecs(t.CPUS))
+		}
+		if t.PeakMB > 0 || t.AllocMB > 0 {
+			parts = append(parts, fmtMB(t.PeakMB)+" / "+fmtMB(t.AllocMB))
+		}
+		b.WriteString(strings.Join(parts, " · ") + "\n")
+	}
+	var over []string
+	alloc, peak := 0.0, 0.0
+	for _, t := range s.Tools {
+		if t.Oversized() {
+			over = append(over, t.Tool)
+			if t.AllocMB > alloc {
+				alloc = t.AllocMB
+			}
+			if t.PeakMB > peak {
+				peak = t.PeakMB
+			}
+		}
+	}
+	if len(over) > 0 {
+		b.WriteString("\n" + i18n.T("eng.gx.jobs_oversized_all", strings.Join(over, ", "), fmtMB(alloc), fmtMB(peak)) + "\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}

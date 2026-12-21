@@ -261,6 +261,56 @@ func TestManualScreenshots(t *testing.T) {
 			shot("galaxynode")
 		}
 
+		// nodo Galaxy dopo un run su usegalaxy.it: report e riepilogo dei job
+		{
+			dir := t.TempDir()
+			b, err := os.ReadFile(filepath.Join("..", "engine", "testdata", "gxwf", "pns-test.ga"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			os.WriteFile(filepath.Join(dir, "pns-test.ga"), b, 0o644)
+			w, err := engine.ParseGalaxyWorkflow(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := engine.NewGalaxyNode("pns-test.ga", w, "")
+			g.Pos = [2]float64{340, 170}
+			g.GxParams = map[string]string{"n": "3"}
+			p := &engine.Pipeline{Dir: dir, Nodes: []*engine.Node{
+				{ID: "text", Type: engine.TypeInput, Label: "text.txt", Pos: [2]float64{40, 60}, Source: engine.SourceFile, Path: "text.txt"},
+				{ID: "samples", Type: engine.TypeInput, Label: "samples.lst", Pos: [2]float64{40, 200}, Source: engine.SourceFile, Path: "samples.lst"},
+				{ID: "pairs", Type: engine.TypeInput, Label: "pairs.lst", Pos: [2]float64{40, 340}, Source: engine.SourceFile, Path: "pairs.lst"},
+				g,
+				{ID: "count", Type: engine.TypeCommand, Label: "wc -l", Pos: [2]float64{640, 170}, Program: "wc", Args: []string{"-l"}, Input: "stdin", Output: "stdout"},
+			}, Edges: []engine.Edge{{From: "text.out", To: g.ID + ".in"}, {From: "samples.out", To: g.ID + ".in2"},
+				{From: "pairs.out", To: g.ID + ".in3"}, {From: g.ID + ".out", To: "count.in"}}}
+			path := filepath.Join(dir, "test.pipe.yaml")
+			p.Save(path)
+			a.load(p, path)
+			a.graph.fit()
+			jobs := filepath.Join("..", "engine", "testdata", "gxwf", "jobs-usegalaxy.json")
+			sum, _ := engine.GxJobsSummaryFile(jobs)
+			for _, id := range []string{"text", "samples", "pairs", "count"} {
+				a.results[id] = engine.Result{Node: id, Status: engine.StOK, Mode: engine.ModeFull}
+			}
+			a.results[g.ID] = engine.Result{Node: g.ID, Status: engine.StOK, Mode: engine.ModeFull, Duration: 227_743,
+				Message: i18n.T("eng.gx.done", w.Name, "usegalaxy.it", 5) + "\n" + sum.Line() + "\n" + i18n.T("eng.gx.files", 8, "outputs"),
+				Reports: map[string]string{
+					engine.ReportGxInvocation: "https://usegalaxy.it/workflows/invocations/5f1c0a9b2d3e4f60",
+					engine.ReportGxHistory:    "https://usegalaxy.it/histories/view?id=3a54a1976eb1e0c7",
+					engine.ReportGxJobs:       jobs,
+					engine.ReportGxCrate:      filepath.Join(dir, "invocation-rocrate.zip"),
+					engine.ReportOutdir:       filepath.Join(dir, ".pipenode", "galaxy", g.ID, "outputs")}}
+			a.sectionOpen("", false)
+			for _, k := range []string{"gui.gx.sec_run", "gui.gx.sec_params", "gui.nf.sec_reports"} {
+				a.secOpen[i18n.T(k)] = false
+			}
+			a.secOpen[i18n.T("gui.gx.sec_jobs")] = true
+			a.selectNode(g.ID)
+			a.graph.Refresh()
+			shot("galaxyjobs")
+		}
+
 		// tutorial: il pannello del passo dentro il wizard del nodo Input
 		a.dirty = false
 		a.startTutorial()
