@@ -2310,6 +2310,13 @@ function galaxyFields(n) {
       if (!v) continue;
       out.push(field(t(label), /^https?:/.test(v) ? el('a', { href: v, target: '_blank', rel: 'noopener', text: v }) : el('code', { text: v })));
     }
+    if (res.reports.gx_jobs) {
+      const jobs = el('pre', {});
+      out.push(el('h4', { text: t('gui.gx.sec_jobs') }), jobs);
+      apiJSON('/api/gxwf/jobs', { workflow: res.reports.gx_jobs }).then((r) => {
+        jobs.textContent = r.error ? r.error : r.line + '\n\n' + r.text;
+      }).catch(() => {});
+    }
   }
   return out;
 }

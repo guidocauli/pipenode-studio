@@ -62,6 +62,20 @@ func (s *server) handleGxInspect(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"path": path, "workflow": wf, "data_inputs": wf.DataInputs()})
 }
 
+// handleGxJobs: riepilogo dei job dell'ultimo run (jobs.json del nodo).
+func (s *server) handleGxJobs(w http.ResponseWriter, r *http.Request) {
+	req, ok := s.gxRequest(w, r)
+	if !ok {
+		return
+	}
+	sum, err := engine.GxJobsSummaryFile(req.Workflow)
+	if err != nil {
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"summary": sum, "line": sum.Line(), "text": sum.Text()})
+}
+
 // handleGxCheck: verifica del workflow sul server o per Planemo.
 func (s *server) handleGxCheck(w http.ResponseWriter, r *http.Request) {
 	req, ok := s.gxRequest(w, r)

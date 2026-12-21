@@ -301,9 +301,15 @@ func (r *Runner) runGalaxyServer(ctx context.Context, n *Node, w *GxWorkflow, pk
 	jobs := st.States["ok"]
 	// report e job anche in caso di errore
 	c.saveReports(ctx, iid, launch, reports)
+	jobsLine := ""
+	if p := reports[ReportGxJobs]; p != "" {
+		if s, err := GxJobsSummaryFile(p); err == nil && s.Total.Jobs > 0 {
+			jobsLine = "\n" + s.Line()
+		}
+	}
 	if st.failed() {
 		res.Status = StError
-		res.Message = i18n.T("eng.gx.failed", w.Name, st.text(), c.failedJobs(ctx, iid))
+		res.Message = i18n.T("eng.gx.failed", w.Name, st.text(), c.failedJobs(ctx, iid)) + jobsLine
 		return res, nil, jobs
 	}
 	// 5. uscite
@@ -314,7 +320,7 @@ func (r *Runner) runGalaxyServer(ctx context.Context, n *Node, w *GxWorkflow, pk
 		return res, nil, jobs
 	}
 	res.Status = StOK
-	res.Message = i18n.T("eng.gx.done", w.Name, galaxyHost(u), jobs)
+	res.Message = i18n.T("eng.gx.done", w.Name, galaxyHost(u), jobs) + jobsLine
 	return res, nil, jobs
 }
 
@@ -601,10 +607,11 @@ func (c *gxClient) waitDatasets(ctx context.Context, ids []string) error {
 			if err := c.do(ctx, "GET", "/api/datasets/"+id, nil, &ds); err != nil {
 				return err
 			}
-			if ds.State == "ok" || ds.State == "" {
-				break
+			if ds.State == "ok" || ds.State == "" || ds.State == "deferred" {
+				break // deferred: materializzato da Galaxy quando serve
 			}
-			if ds.State == "error" || ds.State == "failed_metadata" || ds.State == "discarded" {
+			// paused: caricamento sospeso (per esempio quota superata)
+			if ds.State == "error" || ds.State == "failed_metadata" || ds.State == "discarded" || ds.State == "paused" {
 				return errors.New(i18n.T("eng.gx.dataset_failed", ds.Name, ds.State, strings.TrimSpace(ds.Info)))
 			}
 			select {

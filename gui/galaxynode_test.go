@@ -49,7 +49,8 @@ func TestGalaxyNodeInspector(t *testing.T) {
 	a.selectNode("gx1")
 	a.renderInspector()
 	a.results["gx1"] = engine.Result{Node: "gx1", Status: engine.StOK, Reports: map[string]string{
-		engine.ReportGxInvocation: "https://usegalaxy.it/workflows/invocations/abc", engine.ReportOutdir: dir}}
+		engine.ReportGxInvocation: "https://usegalaxy.it/workflows/invocations/abc", engine.ReportOutdir: dir,
+		engine.ReportGxJobs: filepath.Join("..", "engine", "testdata", "gxwf", "jobs-usegalaxy.json")}}
 	n.GxEngine = "planemo"
 	a.renderInspector()
 	// il workflow perde un ingresso: le porte e gli archi si aggiornano

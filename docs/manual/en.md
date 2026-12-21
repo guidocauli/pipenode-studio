@@ -480,7 +480,11 @@ With **Planemo (local)** the workflow runs with `planemo run`, which starts a te
 
 ### Reports, history and RO-Crate
 
-At the end the inspector presents links to the invocation and the history on the server, the invocation report (Markdown), the jobs with tool, state, times and metrics and the RO-Crate of the invocation exported by Galaxy, when the server allows it, together with the run history of the node. In the full run the reports are copied to the history and included in the PipeNode RO-Crate, with the links to the server pages.
+At the end the inspector presents links to the invocation and the history on the server, the invocation report (Markdown), the jobs with tool, state, times and metrics and the RO-Crate of the invocation exported by Galaxy, when the server allows it, together with the run history of the node.
+
+**Jobs of the last run** summarises the jobs per tool: number of jobs (and failed ones), wall time, CPU time, memory peak, memory and cores allocated by the server, with totals. A tool to which the server allocates at least 1 GB and at least four times the memory actually used is flagged. CPU time and memory peak are available when the server collects cgroup metrics (as usegalaxy.it does); the summary also appears in the node message and in the HTML run report.
+
+In the full run the reports are copied to the history and included in the PipeNode RO-Crate, with the links to the server pages. The Galaxy RO-Crate (a Workflow Run Crate with the workflow in `.ga`, gxformat2 and abstract CWL format, inputs, outputs and steps) is extracted into `reports/<id>/galaxy-crate/` as a nested crate: an RO-Crate-conformant `Dataset`, described by its own `ro-crate-metadata.json` and linked as a result of the node action, so the provenance of the pipeline and of the Galaxy workflow are found in a single RO-Crate.
 
 ### Export and command line
 

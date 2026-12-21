@@ -347,6 +347,17 @@ func (a *App) galaxyInspector(box *fyne.Container, n *engine.Node) {
 			btns = append(btns, tipButton(k.label, v, func() { a.openURL(target) }))
 		}
 		box.Add(container.NewVBox(btns...))
+		if p := res.Reports[engine.ReportGxJobs]; p != "" {
+			if s, err := engine.GxJobsSummaryFile(p); err == nil && s.Total.Jobs > 0 {
+				box.Add(sectionLabel(i18n.T("gui.gx.sec_jobs")))
+				line := widget.NewLabel(s.Line())
+				line.Wrapping = fyne.TextWrapWord
+				tbl := widget.NewLabel(s.Text())
+				tbl.TextStyle = fyne.TextStyle{Monospace: true}
+				box.Add(line)
+				box.Add(container.NewHScroll(tbl))
+			}
+		}
 	}
 	if h := engine.GxHistory(a.p, n.ID); len(h) > 0 {
 		box.Add(sectionLabel(i18n.T("gui.nf.sec_history")))

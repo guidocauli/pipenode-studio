@@ -476,7 +476,11 @@ Con **Planemo (locale)** il workflow viene eseguito con `planemo run`, che avvia
 
 ### Report, storico e RO-Crate
 
-Al termine l'ispettore presenta i collegamenti all'invocazione e alla history sul server, al report dell'invocazione (Markdown), ai job con tool, stato, tempi e metriche e all'RO-Crate dell'invocazione esportato da Galaxy, quando il server lo consente, oltre alla cronologia dei run del nodo. Nel run completo i report vengono copiati nello storico e inclusi nell'RO-Crate di PipeNode, con i collegamenti alle pagine del server.
+Al termine l'ispettore presenta i collegamenti all'invocazione e alla history sul server, al report dell'invocazione (Markdown), ai job con tool, stato, tempi e metriche e all'RO-Crate dell'invocazione esportato da Galaxy, quando il server lo consente, oltre alla cronologia dei run del nodo.
+
+**Job dell'ultimo run** riassume i job per tool: numero di job (e non riusciti), tempo reale, tempo CPU, picco di memoria, memoria e core assegnati dal server, con i totali. Viene segnalato il tool a cui il server assegna almeno 1 GB e almeno quattro volte la memoria effettivamente usata. Tempo CPU e picco di memoria sono disponibili quando il server raccoglie le metriche dei cgroup (come usegalaxy.it); il riepilogo compare anche nel messaggio del nodo e nel report HTML del run.
+
+Nel run completo i report vengono copiati nello storico e inclusi nell'RO-Crate di PipeNode, con i collegamenti alle pagine del server. L'RO-Crate di Galaxy (un Workflow Run Crate con il workflow in formato `.ga`, gxformat2 e CWL astratto, ingressi, uscite e passi) viene estratto in `reports/<id>/galaxy-crate/` come crate annidato: un `Dataset` conforme a RO-Crate, descritto dal proprio `ro-crate-metadata.json` e collegato come risultato all'azione del nodo, per cui la provenienza della pipeline e quella del workflow Galaxy si trovano in un unico RO-Crate.
 
 ### Export e riga di comando
 

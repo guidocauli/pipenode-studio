@@ -12,7 +12,9 @@ import (
 	"html"
 	"math"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -163,6 +165,54 @@ func RunReportHTML(rec *RunRecord) string {
 	}
 	w("</tbody></table></div></section>\n")
 
+	// job dei nodi Galaxy
+	for _, n := range rec.Nodes {
+		f := n.Reports[ReportGxJobs]
+		if f == "" || isURL(f) {
+			continue
+		}
+		s, err := GxJobsSummaryFile(filepath.Join(rec.Dir, filepath.FromSlash(f)))
+		if err != nil || s.Total.Jobs == 0 {
+			continue
+		}
+		w("<section><h2>%s</h2><p>%s</p><div class=\"scroll\"><table class=\"grid\">\n<thead><tr>",
+			esc(fmt.Sprintf(T("report.gx_jobs"), n.Name)), esc(s.Line()))
+		for _, h := range strings.Split(T("eng.gx.jobs_header"), "\t") {
+			w("<th>%s</th>", esc(h))
+		}
+		w("</tr></thead><tbody>\n")
+		for i, t := range append(s.Tools, GxToolStat{}) {
+			total := i == len(s.Tools)
+			if total {
+				t = s.Total
+				t.Tool = T("eng.gx.jobs_total")
+			}
+			jobs := strconv.Itoa(t.Jobs)
+			if t.Failed > 0 {
+				jobs += fmt.Sprintf(" (%d ✗)", t.Failed)
+			}
+			cores := "-"
+			if t.Cores > 0 {
+				cores = strconv.Itoa(t.Cores)
+			}
+			cls := ""
+			if t.Oversized() && !total {
+				cls = ` class="warn"`
+			} else if total {
+				cls = ` class="total"`
+			}
+			w("<tr%s><td class=\"tool\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td></tr>\n",
+				cls, esc(t.Tool), esc(jobs), esc(fmtSecs(t.WallS)), esc(fmtSecs(t.CPUS)), esc(fmtMB(t.PeakMB)), esc(fmtMB(t.AllocMB)), esc(cores))
+		}
+		w("</tbody></table></div>")
+		for _, t := range s.Tools {
+			if t.Oversized() {
+				w("<p class=\"sub\">%s</p>", esc(T("eng.gx.jobs_oversized", t.Tool, fmtMB(t.AllocMB), fmtMB(t.PeakMB))))
+			}
+		}
+		w("</section>\n")
+	}
+
 	// errori
 	var errs []NodeRecord
 	for _, n := range rec.Nodes {
@@ -305,6 +355,8 @@ code.hash { font-size: 11px; color: var(--muted); word-break: break-all; }
 .st.ok { color: var(--ok); } .st.error, .st.blocked, .st.cancelled { color: var(--err); } .st.skipped, .st.waiting { color: var(--muted); }
 .errbox { border-left: 4px solid var(--err); background: #fdf3f2; padding: 8px 14px; margin: 12px 0; border-radius: 0 6px 6px 0; }
 .errbox h3 { margin: 4px 0; }
+tr.warn td { background: #fff7e0; }
+tr.total td { font-weight: 600; }
 pre { background: #1d232b; color: #e9edf1; padding: 10px 12px; border-radius: 6px; overflow-x: auto; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
 svg.gantt { width: 100%; height: auto; font-family: inherit; }
 svg .grid { stroke: var(--line); stroke-width: 1; }

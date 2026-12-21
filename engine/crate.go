@@ -12,8 +12,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -150,8 +152,17 @@ func CrateMetadata(rec *RunRecord) ([]byte, error) {
 		for _, k := range sortedKeys(n.Reports) {
 			f := n.Reports[k]
 			e := jsonld{"@id": f, "@type": "File", "name": n.Name + " · " + k, "encodingFormat": reportFormat(f)}
-			if isURL(f) {
+			switch {
+			case isURL(f):
 				e = jsonld{"@id": f, "@type": "CreativeWork", "name": n.Name + " · " + k, "url": f}
+			case strings.HasSuffix(f, "/"):
+				// RO-Crate annidato (invocazione Galaxy): Dataset conforme a
+				// RO-Crate, descritto dal proprio ro-crate-metadata.json
+				md := f + "ro-crate-metadata.json"
+				e = jsonld{"@id": f, "@type": "Dataset", "name": n.Name + " · " + k,
+					"conformsTo": ref("https://w3id.org/ro/crate"), "subjectOf": ref(md)}
+				dataEnts = append(dataEnts, jsonld{"@id": md, "@type": "File", "name": "ro-crate-metadata.json",
+					"encodingFormat": "application/ld+json", "about": ref(f)})
 			}
 			dataEnts = append(dataEnts, e)
 			hasPart = append(hasPart, ref(f))
@@ -258,7 +269,19 @@ func ExportCrate(rec *RunRecord, dest string) error {
 			}
 		}
 		for _, f := range n.Reports {
-			if !isURL(f) {
+			switch {
+			case isURL(f):
+			case strings.HasSuffix(f, "/"): // crate annidato: tutti i suoi file
+				root := filepath.Join(rec.Dir, filepath.FromSlash(f))
+				filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+					if err == nil && !d.IsDir() {
+						if rel, err := filepath.Rel(root, p); err == nil {
+							files[f+filepath.ToSlash(rel)] = p
+						}
+					}
+					return nil
+				})
+			default:
 				files[f] = filepath.Join(rec.Dir, filepath.FromSlash(f))
 			}
 		}
@@ -447,4 +470,57 @@ func reportFormat(name string) string {
 		return "application/zip"
 	}
 	return "text/plain"
+}
+
+// extractCrateZip estrae un RO-Crate zip in dest, rifiutando percorsi fuori
+// dalla cartella e archivi troppo grandi.
+func extractCrateZip(src, dest string) error {
+	zr, err := zip.OpenReader(src)
+	if err != nil {
+		return err
+	}
+	defer zr.Close()
+	var total uint64
+	found := false
+	for _, f := range zr.File {
+		total += f.UncompressedSize64
+		if f.Name == "ro-crate-metadata.json" {
+			found = true
+		}
+	}
+	if !found || total > 4*maxSavedReport {
+		return errors.New("not an RO-Crate")
+	}
+	os.RemoveAll(dest)
+	for _, f := range zr.File {
+		name := filepath.FromSlash(f.Name)
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if filepath.IsAbs(name) || strings.HasPrefix(filepath.Clean(name), "..") {
+			return errors.New("unsafe path in RO-Crate: " + f.Name)
+		}
+		out := filepath.Join(dest, name)
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		w, err := os.Create(out)
+		if err != nil {
+			rc.Close()
+			return err
+		}
+		_, err = io.Copy(w, io.LimitReader(rc, int64(f.UncompressedSize64)+1))
+		rc.Close()
+		if cerr := w.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

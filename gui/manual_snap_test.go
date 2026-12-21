@@ -219,7 +219,7 @@ func TestManualScreenshots(t *testing.T) {
 		// nodo Galaxy: workflow importato, ingressi dai nodi a monte, parametri e report
 		{
 			dir := t.TempDir()
-			wf := filepath.Join("..", "engine", "testdata", "galaxy", "rnaseq-pe.ga")
+			wf := filepath.Join("..", "engine", "testdata", "gxwf", "rnaseq-pe.ga")
 			b, err := os.ReadFile(wf)
 			if err != nil {
 				t.Fatal(err)

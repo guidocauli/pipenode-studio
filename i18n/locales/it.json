@@ -1938,5 +1938,11 @@
  "gui.gx.rep_report": "Report dell'invocazione",
  "gui.gx.rep_jobs": "Job e metriche",
  "gui.gx.rep_crate": "RO-Crate di Galaxy",
- "eng.gx.dataset_failed": "dataset %s: stato %s %s"
+ "eng.gx.dataset_failed": "dataset %s: stato %s %s",
+ "eng.gx.jobs_line": "job: %d, tempo reale %s, CPU %s, picco di memoria %s",
+ "eng.gx.jobs_header": "tool\tjob\ttempo reale\tCPU\tpicco di memoria\tmemoria assegnata\tcore",
+ "eng.gx.jobs_total": "totale",
+ "eng.gx.jobs_oversized": "%s: memoria assegnata %s, picco %s: la destinazione del server assegna molta più memoria di quella usata",
+ "report.gx_jobs": "Job Galaxy — %s",
+ "gui.gx.sec_jobs": "Job dell'ultimo run"
 }

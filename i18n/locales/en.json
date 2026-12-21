@@ -1938,5 +1938,11 @@
  "gui.gx.rep_report": "Invocation report",
  "gui.gx.rep_jobs": "Jobs and metrics",
  "gui.gx.rep_crate": "Galaxy RO-Crate",
- "eng.gx.dataset_failed": "dataset %s: state %s %s"
+ "eng.gx.dataset_failed": "dataset %s: state %s %s",
+ "eng.gx.jobs_line": "jobs: %d, wall time %s, CPU %s, memory peak %s",
+ "eng.gx.jobs_header": "tool\tjobs\twall time\tCPU\tmemory peak\tmemory allocated\tcores",
+ "eng.gx.jobs_total": "total",
+ "eng.gx.jobs_oversized": "%s: memory allocated %s, peak %s: the server destination allocates much more memory than used",
+ "report.gx_jobs": "Galaxy jobs — %s",
+ "gui.gx.sec_jobs": "Jobs of the last run"
 }

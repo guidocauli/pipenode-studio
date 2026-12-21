@@ -291,6 +291,17 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 				if err != nil || st.IsDir() || st.Size() > maxSavedReport {
 					continue
 				}
+				if k == ReportGxCrate {
+					// RO-Crate di Galaxy: estratto come crate annidato
+					sub := filepath.Join("reports", n.ID, "galaxy-crate")
+					if extractCrateZip(src, filepath.Join(dir, sub)) == nil {
+						if nr.Reports == nil {
+							nr.Reports = map[string]string{}
+						}
+						nr.Reports[k] = filepath.ToSlash(sub) + "/"
+						continue
+					}
+				}
 				name := filepath.Join("reports", n.ID, k+"-"+filepath.Base(src))
 				if os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755) == nil &&
 					copyPacket(&Packet{File: src, Size: st.Size()}, filepath.Join(dir, name)) == nil {

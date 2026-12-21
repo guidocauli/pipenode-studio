@@ -111,7 +111,7 @@ steps:
 
 // Workflow reale dell'Intergalactic Workflow Commission (licenza MIT).
 func TestParseIWCWorkflow(t *testing.T) {
-	w, err := LoadGalaxyWorkflow("testdata/galaxy/rnaseq-pe.ga", "")
+	w, err := LoadGalaxyWorkflow("testdata/gxwf/rnaseq-pe.ga", "")
 	if err != nil {
 		t.Fatal(err)
 	}

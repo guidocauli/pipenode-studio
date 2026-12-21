@@ -1,0 +1,404 @@
+[
+  {
+    "command_line": null,
+    "create_time": "2026-12-21T18:37:26.140631",
+    "exit_code": 0,
+    "external_id": null,
+    "galaxy_version": "26.1",
+    "handler": null,
+    "history_id": "hist01",
+    "id": "job00",
+    "job_runner_name": null,
+    "metrics": [
+      {
+        "name": "hostname",
+        "plugin": "hostname",
+        "raw_value": "",
+        "title": "hostname",
+        "value": ""
+      },
+      {
+        "name": "galaxy_slots",
+        "plugin": "core",
+        "raw_value": "1.0000000",
+        "title": "Cores Allocated",
+        "value": "1"
+      },
+      {
+        "name": "galaxy_memory_mb",
+        "plugin": "core",
+        "raw_value": "2048.0000000",
+        "title": "Memory Allocated (MB)",
+        "value": "2048"
+      },
+      {
+        "name": "start_epoch",
+        "plugin": "core",
+        "raw_value": "1797878277.0000000",
+        "title": "Job Start Time",
+        "value": "2026-12-21 19:37:57"
+      },
+      {
+        "name": "end_epoch",
+        "plugin": "core",
+        "raw_value": "1797878296.0000000",
+        "title": "Job End Time",
+        "value": "2026-12-21 19:38:16"
+      },
+      {
+        "name": "runtime_seconds",
+        "plugin": "core",
+        "raw_value": "19.0000000",
+        "title": "Job Runtime (Wall Clock)",
+        "value": "19 seconds"
+      },
+      {
+        "name": "cpu.stat.usage_usec",
+        "plugin": "cgroup",
+        "raw_value": "9728613.0000000",
+        "title": "CPU usage time",
+        "value": "9.7286130 seconds"
+      },
+      {
+        "name": "cpu.stat.user_usec",
+        "plugin": "cgroup",
+        "raw_value": "7602659.0000000",
+        "title": "CPU user time",
+        "value": "7.6026590 seconds"
+      },
+      {
+        "name": "cpu.stat.system_usec",
+        "plugin": "cgroup",
+        "raw_value": "2125953.0000000",
+        "title": "CPU system time",
+        "value": "2.1259530 seconds"
+      },
+      {
+        "name": "memory.events.oom_kill",
+        "plugin": "cgroup",
+        "raw_value": "0E-7",
+        "title": "Number of processes belonging to this cgroup killed by any kind of OOM killer",
+        "value": "0"
+      },
+      {
+        "name": "memory.peak",
+        "plugin": "cgroup",
+        "raw_value": "265420800.0000000",
+        "title": "Max memory usage recorded",
+        "value": "253.1 MiB"
+      }
+    ],
+    "model_class": "Job",
+    "state": "ok",
+    "tool_id": "Show beginning1",
+    "update_time": "2026-12-21T18:38:19.290201",
+    "user_email": null,
+    "user_id": null
+  },
+  {
+    "command_line": null,
+    "create_time": "2026-12-21T18:37:25.693320",
+    "exit_code": 0,
+    "external_id": null,
+    "galaxy_version": "26.1",
+    "handler": null,
+    "history_id": "hist01",
+    "id": "job01",
+    "job_runner_name": null,
+    "metrics": [
+      {
+        "name": "hostname",
+        "plugin": "hostname",
+        "raw_value": "",
+        "title": "hostname",
+        "value": ""
+      },
+      {
+        "name": "galaxy_slots",
+        "plugin": "core",
+        "raw_value": "1.0000000",
+        "title": "Cores Allocated",
+        "value": "1"
+      },
+      {
+        "name": "galaxy_memory_mb",
+        "plugin": "core",
+        "raw_value": "2048.0000000",
+        "title": "Memory Allocated (MB)",
+        "value": "2048"
+      },
+      {
+        "name": "start_epoch",
+        "plugin": "core",
+        "raw_value": "1797878277.0000000",
+        "title": "Job Start Time",
+        "value": "2026-12-21 19:37:57"
+      },
+      {
+        "name": "end_epoch",
+        "plugin": "core",
+        "raw_value": "1797878292.0000000",
+        "title": "Job End Time",
+        "value": "2026-12-21 19:38:12"
+      },
+      {
+        "name": "runtime_seconds",
+        "plugin": "core",
+        "raw_value": "15.0000000",
+        "title": "Job Runtime (Wall Clock)",
+        "value": "15 seconds"
+      },
+      {
+        "name": "cpu.stat.usage_usec",
+        "plugin": "cgroup",
+        "raw_value": "8530939.0000000",
+        "title": "CPU usage time",
+        "value": "8.5309390 seconds"
+      },
+      {
+        "name": "cpu.stat.user_usec",
+        "plugin": "cgroup",
+        "raw_value": "6718911.0000000",
+        "title": "CPU user time",
+        "value": "6.7189110 seconds"
+      },
+      {
+        "name": "cpu.stat.system_usec",
+        "plugin": "cgroup",
+        "raw_value": "1812028.0000000",
+        "title": "CPU system time",
+        "value": "1.8120280 seconds"
+      },
+      {
+        "name": "memory.events.oom_kill",
+        "plugin": "cgroup",
+        "raw_value": "0E-7",
+        "title": "Number of processes belonging to this cgroup killed by any kind of OOM killer",
+        "value": "0"
+      },
+      {
+        "name": "memory.peak",
+        "plugin": "cgroup",
+        "raw_value": "265826304.0000000",
+        "title": "Max memory usage recorded",
+        "value": "253.5 MiB"
+      }
+    ],
+    "model_class": "Job",
+    "state": "ok",
+    "tool_id": "cat1",
+    "update_time": "2026-12-21T18:38:15.285909",
+    "user_email": null,
+    "user_id": null
+  },
+  {
+    "command_line": null,
+    "create_time": "2026-12-21T18:37:25.693315",
+    "exit_code": 0,
+    "external_id": null,
+    "galaxy_version": "26.1",
+    "handler": null,
+    "history_id": "hist01",
+    "id": "job02",
+    "job_runner_name": null,
+    "metrics": [
+      {
+        "name": "hostname",
+        "plugin": "hostname",
+        "raw_value": "",
+        "title": "hostname",
+        "value": ""
+      },
+      {
+        "name": "galaxy_slots",
+        "plugin": "core",
+        "raw_value": "1.0000000",
+        "title": "Cores Allocated",
+        "value": "1"
+      },
+      {
+        "name": "galaxy_memory_mb",
+        "plugin": "core",
+        "raw_value": "2048.0000000",
+        "title": "Memory Allocated (MB)",
+        "value": "2048"
+      },
+      {
+        "name": "start_epoch",
+        "plugin": "core",
+        "raw_value": "1797878277.0000000",
+        "title": "Job Start Time",
+        "value": "2026-12-21 19:37:57"
+      },
+      {
+        "name": "end_epoch",
+        "plugin": "core",
+        "raw_value": "1797878292.0000000",
+        "title": "Job End Time",
+        "value": "2026-12-21 19:38:12"
+      },
+      {
+        "name": "runtime_seconds",
+        "plugin": "core",
+        "raw_value": "15.0000000",
+        "title": "Job Runtime (Wall Clock)",
+        "value": "15 seconds"
+      },
+      {
+        "name": "cpu.stat.usage_usec",
+        "plugin": "cgroup",
+        "raw_value": "8196446.0000000",
+        "title": "CPU usage time",
+        "value": "8.1964460 seconds"
+      },
+      {
+        "name": "cpu.stat.user_usec",
+        "plugin": "cgroup",
+        "raw_value": "6476891.0000000",
+        "title": "CPU user time",
+        "value": "6.4768910 seconds"
+      },
+      {
+        "name": "cpu.stat.system_usec",
+        "plugin": "cgroup",
+        "raw_value": "1719555.0000000",
+        "title": "CPU system time",
+        "value": "1.7195550 seconds"
+      },
+      {
+        "name": "memory.events.oom_kill",
+        "plugin": "cgroup",
+        "raw_value": "0E-7",
+        "title": "Number of processes belonging to this cgroup killed by any kind of OOM killer",
+        "value": "0"
+      },
+      {
+        "name": "memory.peak",
+        "plugin": "cgroup",
+        "raw_value": "265854976.0000000",
+        "title": "Max memory usage recorded",
+        "value": "253.5 MiB"
+      }
+    ],
+    "model_class": "Job",
+    "state": "ok",
+    "tool_id": "cat1",
+    "update_time": "2026-12-21T18:38:14.427192",
+    "user_email": null,
+    "user_id": null
+  },
+  {
+    "command_line": null,
+    "create_time": "2026-12-21T18:37:25.317769",
+    "exit_code": 0,
+    "external_id": null,
+    "galaxy_version": "26.1",
+    "handler": null,
+    "history_id": "hist01",
+    "id": "job03",
+    "job_runner_name": null,
+    "metrics": [
+      {
+        "name": "hostname",
+        "plugin": "hostname",
+        "raw_value": "",
+        "title": "hostname",
+        "value": ""
+      },
+      {
+        "name": "start_epoch",
+        "plugin": "core",
+        "raw_value": "1797878279.0000000",
+        "title": "Job Start Time",
+        "value": "2026-12-21 19:37:59"
+      },
+      {
+        "name": "end_epoch",
+        "plugin": "core",
+        "raw_value": "1797878290.0000000",
+        "title": "Job End Time",
+        "value": "2026-12-21 19:38:10"
+      },
+      {
+        "name": "runtime_seconds",
+        "plugin": "core",
+        "raw_value": "11.0000000",
+        "title": "Job Runtime (Wall Clock)",
+        "value": "11 seconds"
+      },
+      {
+        "name": "cpu.stat.usage_usec",
+        "plugin": "cgroup",
+        "raw_value": "7243170.0000000",
+        "title": "CPU usage time",
+        "value": "7.2431700 seconds"
+      },
+      {
+        "name": "cpu.stat.user_usec",
+        "plugin": "cgroup",
+        "raw_value": "5856468.0000000",
+        "title": "CPU user time",
+        "value": "5.8564680 seconds"
+      },
+      {
+        "name": "cpu.stat.system_usec",
+        "plugin": "cgroup",
+        "raw_value": "1386702.0000000",
+        "title": "CPU system time",
+        "value": "1.3867020 seconds"
+      },
+      {
+        "name": "memory.events.oom_kill",
+        "plugin": "cgroup",
+        "raw_value": "0E-7",
+        "title": "Number of processes belonging to this cgroup killed by any kind of OOM killer",
+        "value": "0"
+      },
+      {
+        "name": "memory.peak",
+        "plugin": "cgroup",
+        "raw_value": "264531968.0000000",
+        "title": "Max memory usage recorded",
+        "value": "252.3 MiB"
+      },
+      {
+        "name": "galaxy_slots",
+        "plugin": "core",
+        "raw_value": "1.0000000",
+        "title": "Cores Allocated",
+        "value": "1"
+      },
+      {
+        "name": "galaxy_memory_mb",
+        "plugin": "core",
+        "raw_value": "2048.0000000",
+        "title": "Memory Allocated (MB)",
+        "value": "2048"
+      }
+    ],
+    "model_class": "Job",
+    "state": "ok",
+    "tool_id": "wc_gnu",
+    "update_time": "2026-12-21T18:38:10.244175",
+    "user_email": null,
+    "user_id": null
+  },
+  {
+    "command_line": null,
+    "create_time": "2026-12-21T18:37:25.965882",
+    "exit_code": null,
+    "external_id": null,
+    "galaxy_version": "26.1",
+    "handler": null,
+    "history_id": "hist01",
+    "id": "job04",
+    "job_runner_name": null,
+    "metrics": [],
+    "model_class": "Job",
+    "state": "ok",
+    "tool_id": "__FLATTEN__",
+    "update_time": "2026-12-21T18:37:26.024077",
+    "user_email": null,
+    "user_id": null
+  }
+]
