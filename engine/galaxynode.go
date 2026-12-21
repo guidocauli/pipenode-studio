@@ -275,7 +275,9 @@ func (r *Runner) runGalaxyServer(ctx context.Context, n *Node, w *GxWorkflow, pk
 	var inv json.RawMessage
 	err = c.do(ctx, "POST", "/api/workflows/"+wid+"/invocations", map[string]any{
 		"history_id": hist.ID, "inputs": inputs, "inputs_by": "step_index",
-		"require_exact_tool_versions": false}, &inv)
+		// versioni diverse dei tool o stato da aggiornare: Galaxy corregge lo
+		// stato invece di rifiutare l'invocazione (come nell'interfaccia web)
+		"require_exact_tool_versions": false, "allow_tool_state_corrections": true}, &inv)
 	if err != nil {
 		return failR(i18n.T("eng.gx.invoke_failed", err))
 	}
@@ -429,19 +431,16 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 		ext = in.Formats[0]
 	}
 	if in.Kind == GxInData {
-		var rd io.Reader
-		if p.File != "" {
-			f, err := p.Open()
-			if err != nil {
-				return nil, nil, err
-			}
-			defer f.Close()
-			rd = f
-		} else {
-			rd = bytes.NewReader(p.Data)
-		}
-		id, err := c.upload(ctx, hid, in.Label, ext, rd)
+		f, err := p.Open()
 		if err != nil {
+			return nil, nil, err
+		}
+		defer f.Close()
+		id, err := c.upload(ctx, hid, in.Label, ext, f, p.Len())
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := c.waitDatasets(ctx, []string{id}); err != nil {
 			return nil, nil, err
 		}
 		return map[string]any{"src": "hda", "id": id}, []string{id}, nil
@@ -457,7 +456,11 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 			return "", err
 		}
 		defer f.Close()
-		id, err := c.upload(ctx, hid, filepath.Base(path), ext, f)
+		st, err := f.Stat()
+		if err != nil {
+			return "", err
+		}
+		id, err := c.upload(ctx, hid, filepath.Base(path), ext, f, st.Size())
 		if err == nil {
 			ids = append(ids, id)
 		}
@@ -523,6 +526,11 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 	default:
 		return nil, nil, fmt.Errorf(i18n.T("eng.gx.collection_type"), in.CollectionType)
 	}
+	// gli elementi copiati nella collezione devono avere già il formato
+	// riconosciuto: si aspetta la fine dei caricamenti
+	if err := c.waitDatasets(ctx, ids); err != nil {
+		return nil, nil, err
+	}
 	var coll struct {
 		ID string `json:"id"`
 	}
@@ -535,29 +543,28 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 	return map[string]any{"src": "hdca", "id": coll.ID}, ids, nil
 }
 
-// upload carica un file nella history con il tool upload1 (multipart).
-func (c *gxClient) upload(ctx context.Context, hid, name, ext string, data io.Reader) (string, error) {
-	pr, pw := io.Pipe()
-	mw := multipart.NewWriter(pw)
-	go func() {
-		inputs, _ := json.Marshal(map[string]any{"files_0|NAME": name, "files_0|type": "upload_dataset",
-			"dbkey": "?", "file_type": ext, "files_0|to_posix_lines": "false"})
-		mw.WriteField("tool_id", "upload1")
-		mw.WriteField("history_id", hid)
-		mw.WriteField("inputs", string(inputs))
-		fw, err := mw.CreateFormFile("files_0|file_data", name)
-		if err == nil {
-			_, err = io.Copy(fw, data)
-		}
-		if err == nil {
-			err = mw.Close()
-		}
-		pw.CloseWithError(err)
-	}()
-	req, err := http.NewRequestWithContext(ctx, "POST", c.u+"/api/tools", pr)
+// upload carica un file nella history con il tool upload1 (multipart). La
+// richiesta ha una lunghezza dichiarata: il server WSGI di Galaxy non legge
+// i corpi a blocchi (Transfer-Encoding: chunked).
+func (c *gxClient) upload(ctx context.Context, hid, name, ext string, data io.Reader, size int64) (string, error) {
+	var head, tail bytes.Buffer
+	mw := multipart.NewWriter(&head)
+	inputs, _ := json.Marshal(map[string]any{"files_0|NAME": name, "files_0|type": "upload_dataset",
+		"dbkey": "?", "file_type": ext, "files_0|to_posix_lines": "false"})
+	mw.WriteField("tool_id", "upload1")
+	mw.WriteField("history_id", hid)
+	mw.WriteField("inputs", string(inputs))
+	if _, err := mw.CreateFormFile("files_0|file_data", name); err != nil {
+		return "", err
+	}
+	boundary := mw.Boundary()
+	fmt.Fprintf(&tail, "\r\n--%s--\r\n", boundary)
+	body := io.MultiReader(bytes.NewReader(head.Bytes()), io.LimitReader(data, size), bytes.NewReader(tail.Bytes()))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.u+"/api/tools", body)
 	if err != nil {
 		return "", err
 	}
+	req.ContentLength = int64(head.Len()) + size + int64(tail.Len())
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("x-api-key", c.key)
 	req.Header.Set("Accept", "application/json")
@@ -580,6 +587,34 @@ func (c *gxClient) upload(ctx context.Context, hid, name, ext string, data io.Re
 		return "", errors.New(i18n.T("galaxy.err.reply", "outputs"))
 	}
 	return out.Outputs[0].ID, nil
+}
+
+// waitDatasets aspetta che i dataset caricati siano pronti (o non riusciti).
+func (c *gxClient) waitDatasets(ctx context.Context, ids []string) error {
+	for _, id := range ids {
+		for {
+			var ds struct {
+				State string `json:"state"`
+				Name  string `json:"name"`
+				Info  string `json:"misc_info"`
+			}
+			if err := c.do(ctx, "GET", "/api/datasets/"+id, nil, &ds); err != nil {
+				return err
+			}
+			if ds.State == "ok" || ds.State == "" {
+				break
+			}
+			if ds.State == "error" || ds.State == "failed_metadata" || ds.State == "discarded" {
+				return errors.New(i18n.T("eng.gx.dataset_failed", ds.Name, ds.State, strings.TrimSpace(ds.Info)))
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(GalaxyPoll / 2):
+			}
+		}
+	}
+	return nil
 }
 
 // gxTransfer: caricamenti e download senza limite di tempo complessivo

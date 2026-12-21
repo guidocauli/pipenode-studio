@@ -1937,5 +1937,6 @@
  "gui.gx.rep_history": "History su Galaxy",
  "gui.gx.rep_report": "Report dell'invocazione",
  "gui.gx.rep_jobs": "Job e metriche",
- "gui.gx.rep_crate": "RO-Crate di Galaxy"
+ "gui.gx.rep_crate": "RO-Crate di Galaxy",
+ "eng.gx.dataset_failed": "dataset %s: stato %s %s"
 }

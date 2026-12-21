@@ -170,6 +170,10 @@ func newFakeGalaxy(t *testing.T) *fakeGalaxy {
 		case p == "/api/tools" && r.Method == "GET":
 			js(w, g.tools)
 		case p == "/api/tools" && r.Method == "POST":
+			if r.ContentLength <= 0 {
+				http.Error(w, "length required", 411) // come il server WSGI di Galaxy
+				return
+			}
 			if err := r.ParseMultipartForm(32 << 20); err != nil {
 				http.Error(w, err.Error(), 400)
 				return
@@ -206,6 +210,10 @@ func newFakeGalaxy(t *testing.T) *fakeGalaxy {
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
 			g.invInputs = body["inputs"].(map[string]any)
+			if body["allow_tool_state_corrections"] != true {
+				http.Error(w, `{"err_msg":"Workflow step has upgrade messages"}`, 400)
+				return
+			}
 			g.polls = 0
 			js(w, map[string]string{"id": "inv1", "state": "new"})
 		case p == "/api/invocations/inv1" && r.Method == "DELETE":
@@ -244,6 +252,8 @@ func newFakeGalaxy(t *testing.T) *fakeGalaxy {
 			w.Write([]byte("true"))
 		case p == "/api/short_term_storage/s1":
 			w.Write([]byte("PKzip"))
+		case strings.HasPrefix(p, "/api/datasets/d"):
+			js(w, gxDataset{ID: "d", Name: "up", Extension: "txt", State: "ok"})
 		case p == "/api/datasets/o1":
 			js(w, gxDataset{ID: "o1", Name: "counts", Extension: "tabular", State: "ok"})
 		case p == "/api/datasets/o1/display":
