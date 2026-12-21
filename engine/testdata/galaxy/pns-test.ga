@@ -1,0 +1,284 @@
+{
+    "a_galaxy_workflow": "true",
+    "annotation": "",
+    "comments": [],
+    "format-version": "0.1",
+    "name": "PNS test",
+    "steps": {
+        "0": {
+            "annotation": "",
+            "content_id": null,
+            "errors": null,
+            "id": 0,
+            "input_connections": {},
+            "inputs": [
+                {
+                    "description": "",
+                    "name": "text"
+                }
+            ],
+            "label": "text",
+            "name": "Input dataset",
+            "outputs": [],
+            "position": {
+                "left": 0,
+                "top": 0
+            },
+            "tool_id": null,
+            "tool_state": "{\"optional\": false, \"format\": [\"txt\"], \"tag\": null}",
+            "tool_version": null,
+            "type": "data_input",
+            "uuid": "563f1c22-b6b5-4e52-a27f-67177fe8074d",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "1": {
+            "annotation": "",
+            "content_id": null,
+            "errors": null,
+            "id": 1,
+            "input_connections": {},
+            "inputs": [
+                {
+                    "description": "",
+                    "name": "samples"
+                }
+            ],
+            "label": "samples",
+            "name": "Input dataset collection",
+            "outputs": [],
+            "position": {
+                "left": 10,
+                "top": 10
+            },
+            "tool_id": null,
+            "tool_state": "{\"optional\": false, \"tag\": null, \"collection_type\": \"list\", \"fields\": null, \"column_definitions\": null}",
+            "tool_version": null,
+            "type": "data_collection_input",
+            "uuid": "9c41bcce-ad0e-4cd1-8bd2-6c5a1e4ec7e1",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "2": {
+            "annotation": "",
+            "content_id": null,
+            "errors": null,
+            "id": 2,
+            "input_connections": {},
+            "inputs": [
+                {
+                    "description": "",
+                    "name": "pairs"
+                }
+            ],
+            "label": "pairs",
+            "name": "Input dataset collection",
+            "outputs": [],
+            "position": {
+                "left": 20,
+                "top": 20
+            },
+            "tool_id": null,
+            "tool_state": "{\"optional\": false, \"tag\": null, \"collection_type\": \"list:paired\", \"fields\": null, \"column_definitions\": null}",
+            "tool_version": null,
+            "type": "data_collection_input",
+            "uuid": "7388ef45-aa6a-48cb-83b3-8fc5e762709c",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "3": {
+            "annotation": "",
+            "content_id": null,
+            "errors": null,
+            "id": 3,
+            "input_connections": {},
+            "inputs": [
+                {
+                    "description": "",
+                    "name": "n"
+                }
+            ],
+            "label": "n",
+            "name": "Input parameter",
+            "outputs": [],
+            "position": {
+                "left": 30,
+                "top": 30
+            },
+            "tool_id": null,
+            "tool_state": "{\"default\": 2, \"validators\": [], \"parameter_type\": \"integer\", \"optional\": false}",
+            "tool_version": null,
+            "type": "parameter_input",
+            "uuid": "7f209c1d-963a-4974-9124-7b511ef8fc95",
+            "when": null,
+            "workflow_outputs": []
+        },
+        "4": {
+            "annotation": "",
+            "content_id": "wc_gnu",
+            "errors": null,
+            "id": 4,
+            "input_connections": {
+                "input1": {
+                    "id": 0,
+                    "output_name": "output"
+                }
+            },
+            "inputs": [],
+            "label": "wc",
+            "name": "Line/Word/Character count",
+            "outputs": [
+                {
+                    "name": "out_file1",
+                    "type": "tabular"
+                }
+            ],
+            "position": {
+                "left": 70,
+                "top": 70
+            },
+            "post_job_actions": {},
+            "tool_id": "wc_gnu",
+            "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+            "tool_uuid": null,
+            "tool_version": "1.0.0",
+            "type": "tool",
+            "uuid": "305ac6e5-2770-4dee-91c3-fecb034a304a",
+            "when": null,
+            "workflow_outputs": [
+                {
+                    "label": "counts",
+                    "output_name": "out_file1",
+                    "uuid": "50cc8cd2-30fc-4cdc-b86d-e5e79f8fda26"
+                }
+            ]
+        },
+        "5": {
+            "annotation": "",
+            "content_id": "cat1",
+            "errors": null,
+            "id": 5,
+            "input_connections": {
+                "input1": {
+                    "id": 1,
+                    "output_name": "output"
+                }
+            },
+            "inputs": [],
+            "label": "cat",
+            "name": "Concatenate multiple datasets or collections",
+            "outputs": [
+                {
+                    "name": "out_file1",
+                    "type": "input"
+                }
+            ],
+            "position": {
+                "left": 50,
+                "top": 50
+            },
+            "post_job_actions": {},
+            "tool_id": "cat1",
+            "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+            "tool_uuid": null,
+            "tool_version": "1.0.0",
+            "type": "tool",
+            "uuid": "d9e82423-509c-4946-a63f-ee50d81279a8",
+            "when": null,
+            "workflow_outputs": [
+                {
+                    "label": "concat",
+                    "output_name": "out_file1",
+                    "uuid": "d919486d-a496-47fb-8efa-195c1ce28d65"
+                }
+            ]
+        },
+        "6": {
+            "annotation": "",
+            "content_id": "__FLATTEN__",
+            "errors": null,
+            "id": 6,
+            "input_connections": {
+                "input": {
+                    "id": 2,
+                    "output_name": "output"
+                }
+            },
+            "inputs": [],
+            "label": "flatten",
+            "name": "Flatten collection",
+            "outputs": [
+                {
+                    "name": "output",
+                    "type": "input"
+                }
+            ],
+            "position": {
+                "left": 60,
+                "top": 60
+            },
+            "post_job_actions": {},
+            "tool_id": "__FLATTEN__",
+            "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+            "tool_uuid": null,
+            "tool_version": "1.0.0",
+            "type": "tool",
+            "uuid": "33dc04db-cd1d-4eb4-9faa-84634354a8fe",
+            "when": null,
+            "workflow_outputs": [
+                {
+                    "label": "flat",
+                    "output_name": "output",
+                    "uuid": "cc5d8f9e-c91a-40f2-8dcb-2865ff93bc4a"
+                }
+            ]
+        },
+        "7": {
+            "annotation": "",
+            "content_id": "Show beginning1",
+            "errors": null,
+            "id": 7,
+            "input_connections": {
+                "input": {
+                    "id": 0,
+                    "output_name": "output"
+                },
+                "lineNum": {
+                    "id": 3,
+                    "output_name": "output"
+                }
+            },
+            "inputs": [],
+            "label": "head",
+            "name": "Select first",
+            "outputs": [
+                {
+                    "name": "out_file1",
+                    "type": "input"
+                }
+            ],
+            "position": {
+                "left": 40,
+                "top": 40
+            },
+            "post_job_actions": {},
+            "tool_id": "Show beginning1",
+            "tool_state": "{\"__page__\": 0, \"__rerun_remap_job_id__\": null}",
+            "tool_uuid": null,
+            "tool_version": "1.0.2",
+            "type": "tool",
+            "uuid": "9d8a6112-e44e-462d-ace0-d205bef6120d",
+            "when": null,
+            "workflow_outputs": [
+                {
+                    "label": "head",
+                    "output_name": "out_file1",
+                    "uuid": "b0efa47c-8a98-4454-9d94-8d15809cda93"
+                }
+            ]
+        }
+    },
+    "tags": [],
+    "uuid": "cab4e14e-e2a3-4043-8692-274ab7f7535c",
+    "version": 0
+}
