@@ -55,11 +55,8 @@
 \usepackage{enumitem}
 \setlist{itemsep=2pt,topsep=4pt}
 
-% i capitoli brevi non iniziano sempre una pagina nuova
+% ogni capitolo inizia in una pagina nuova (classe report: \clearpage)
 \usepackage{etoolbox}
-\makeatletter
-\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\addvspace{2.5em}}{}{}
-\makeatother
 \usepackage{tocloft}
 \setlength{\cftchapnumwidth}{2.2em}
 \setlength{\cftsecnumwidth}{3em}
