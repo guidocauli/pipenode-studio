@@ -6,6 +6,8 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+## [2026.12.14] — 2026-12-21
+
 ### Added
 - **Galaxy node**: imports a Galaxy workflow (`.ga` or gxformat2, from a file, a published/shared workflow page, the API or GitHub) as a node with one port per data or collection input and the workflow parameters in the inspector. **Check on the server** evaluates it before the run (tools and versions on the server, also in subworkflows and hidden tools, required inputs and parameters, API key, pause steps) with the outcome *runnable*, *runnable with differences* or *not runnable*; also part of `pipenode check`. Execution on a configured server through the Galaxy API: workflow imported once per content, dedicated history, uploads (datasets, lists, lists of pairs from `_1/_2` or `_R1/_R2`), invocation with job states, failed jobs with exit code and stderr, cancellation on the server, labelled outputs (or the visible history datasets) downloaded and listed on `out`; invocation report, jobs and metrics, Galaxy RO-Crate and server links in the history and RO-Crate; run history per node. Local execution with Planemo (`planemo run`). Exported as a `pipenode galaxy run` step; browser editor support. New `pipenode galaxy inspect | check | fetch | node | run | history` commands. File format version 8. Tested against Galaxy 25.1 and usegalaxy.it (26.1).
 - **Galaxy job summary**: per tool wall time, CPU time, memory peak, allocated memory and cores, with totals and a flag when the server allocates far more memory than used; in the inspector, in the node message and in the HTML run report.

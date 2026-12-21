@@ -1,6 +1,6 @@
 # PipeNode Studio
 
-**PipeNode Studio 2026.12.13 — Guido Cauli <guido.cauli@gmail.com>**
+**PipeNode Studio 2026.12.14 — Guido Cauli <guido.cauli@gmail.com>**
 
 *[Leggi in italiano](README.it.md)* · [Documentation](https://guidocauli.github.io/pipenode-studio/en/manual/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,9 +28,9 @@ The interface is available in **English** and **Italian**, with a user manual bu
 
 | System | File | How |
 | --- | --- | --- |
-| Debian, Ubuntu | `pipenode_2026.12.13-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.13-1_amd64.deb` |
-| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.13-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.13-1.x86_64.rpm` |
-| Arch Linux | `pipenode-2026.12.13-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.13-1-x86_64.pkg.tar.zst` |
+| Debian, Ubuntu | `pipenode_2026.12.14-1_amd64.deb` (or `arm64`) | `sudo apt install ./pipenode_2026.12.14-1_amd64.deb` |
+| RHEL, AlmaLinux, Fedora | `pipenode-2026.12.14-1.x86_64.rpm` (or `aarch64`) | `sudo dnf install ./pipenode-2026.12.14-1.x86_64.rpm` |
+| Arch Linux | `pipenode-2026.12.14-1-x86_64.pkg.tar.zst` (or `aarch64`) | `sudo pacman -U pipenode-2026.12.14-1-x86_64.pkg.tar.zst` |
 | Any Linux | `pipenode-linux.tar.gz` | unpack, then `./install.sh` (for the user, in `~/.local`) or `sudo ./install.sh --system` (in `/usr/local`); `--uninstall` removes it |
 | Windows | `pipenode-windows-setup.exe` | run the installer; a desktop shortcut, the PATH entry and "Open with" for `.yaml` files are optional; uninstallation is performed from Settings → Apps |
 | macOS | `pipenode-macos.pkg` | run the installer, which installs PipeNode Studio in Applications and examples and manuals in `Library/PipeNodeStudio`, for all users or for the current user only (`~/Applications`, `~/Library/PipeNodeStudio`); on first start, select right click → Open (the application is not notarised) |
@@ -40,7 +40,7 @@ Every installer adds PipeNode Studio to the applications menu with its icon.
 
 The examples are installed with every package (`/usr/share/doc/pipenode/examples` on Linux, `C:\Program Files\PipeNodeStudio\examples` on Windows with a Start menu shortcut, `Library/PipeNodeStudio/examples` and inside the app on macOS) and are also built into the program: **File → Open example…** (or `pipenode examples`) copies them to `~/PipeNodeStudio/examples`, where they can be run and their changes saved. On Linux the `.desktop` entry also registers `.pipe.yaml` files, so they open in PipeNode Studio with a double click.
 
-Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.13-bin.tar.gz` contains all the packages, `pipenode-2026.12.13-src.tar.gz` the source code.
+Portable packages, to run without installing: `pipenode-linux.tar.gz`, `pipenode-windows.zip`, `pipenode-macos.zip` (CLI and browser editor) and `pipenode-macos-app.zip` (the app), one folder per architecture. `pipenode-2026.12.14-bin.tar.gz` contains all the packages, `pipenode-2026.12.14-src.tar.gz` the source code.
 
 ## Getting started
 
@@ -275,7 +275,7 @@ Three more workflows use it:
 Manually, without the workflows:
 
 ```sh
-git tag v2026.12.13 && git push origin v2026.12.13
+git tag v2026.12.14 && git push origin v2026.12.14
 ```
 
 ## Known limitations

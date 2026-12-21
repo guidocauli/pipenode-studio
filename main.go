@@ -22,7 +22,7 @@ import (
 	"github.com/guidocauli/pipenode-studio/engine"
 )
 
-const version = "2026.12.13"
+const version = "2026.12.14"
 
 const credits = "PipeNode Studio " + version + " — Guido Cauli <guido.cauli@gmail.com>"
 
