@@ -227,6 +227,15 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			default:
 				nr.Command = i18n.T("eng.prov.file") + n.Path
 			}
+		case TypeGalaxy:
+			nr.Command = "galaxy run " + n.GxWorkflow
+			if n.GxEngine == "planemo" {
+				nr.Command += " (planemo)"
+				nr.Tool = "planemo"
+			} else {
+				nr.Command += " @ " + orDefault(n.GxServer, DefaultGalaxyURL)
+				nr.Tool = "galaxy"
+			}
 		case TypeNfCore:
 			nr.Command = NfCommand(n)
 			nr.Tool = "nextflow"
@@ -269,6 +278,13 @@ func Record(p *Pipeline, path, mode, version string, start time.Time, outs map[s
 			for k, src := range r.Reports {
 				if k == ReportOutdir {
 					nr.Outdir = src
+					continue
+				}
+				if strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "http://") {
+					if nr.Reports == nil {
+						nr.Reports = map[string]string{}
+					}
+					nr.Reports[k] = src // pagina sul server (history, invocazione)
 					continue
 				}
 				st, err := os.Stat(src)

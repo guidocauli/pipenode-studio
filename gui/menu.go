@@ -96,6 +96,7 @@ func (a *App) buildMenu() {
 		item("gui.menu.save_as", iconSaveAs, key(fyne.KeyS, ctrl|fyne.KeyModifierShift), func() { a.save(true) }),
 		fyne.NewMenuItemSeparator(),
 		item("gui.menu.import", theme.FileTextIcon(), nil, a.importDialog),
+		item("gui.menu.import_galaxy", theme.DownloadIcon(), nil, a.importGalaxyWorkflow),
 		item("gui.menu.export", iconExport, key(fyne.KeyE, ctrl), a.exportDialog),
 		fyne.NewMenuItemSeparator(),
 		quit,

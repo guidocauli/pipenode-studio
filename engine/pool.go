@@ -235,6 +235,14 @@ func (r *Runner) cpuNeed(n *Node, in *Packet) int {
 	case TypeForEach:
 		// gli elementi prenotano core e memoria uno per uno (execForEach)
 		return 0
+	case TypeGalaxy:
+		// sul server non occupa core; con Planemo il Galaxy locale li usa tutti
+		if n.GxEngine != "planemo" {
+			return 0
+		}
+		if r.opt.Pool != nil {
+			return r.opt.Pool.Total()
+		}
 	case TypeNfCore:
 		// Nextflow esegue i processi in locale: core del nodo o tutti quelli
 		// della macchina (sul cluster prenota solo il processo principale)

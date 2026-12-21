@@ -466,6 +466,8 @@ func serve(addrPort int, initial string, browser bool) error {
 	mux.HandleFunc("/api/nfcore/catalog", s.guard(s.handleNfCatalog))
 	mux.HandleFunc("/api/nfcore/schema", s.guard(s.handleNfSchema))
 	mux.HandleFunc("/api/nfcore/download", s.guard(s.handleNfDownload))
+	mux.HandleFunc("/api/gxwf/inspect", s.guard(s.handleGxInspect))
+	mux.HandleFunc("/api/gxwf/check", s.guard(s.handleGxCheck))
 	mux.HandleFunc("/i18n.js", s.guard(handleI18N))
 	mux.HandleFunc("/manual", s.guard(handleManual))
 	fileSrv := http.FileServer(http.FS(static))

@@ -102,6 +102,7 @@ La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indi
 | **Per ogni** | Esegue un comando, uno script o una sotto-pipeline per ciascuna riga, blocco o file. |
 | **Ripeti** | Esegue più volte un comando, uno script o una sotto-pipeline sui propri dati, fino al verificarsi di una condizione (ad esempio la convergenza). |
 | **Sotto-pipeline** | Utilizza un altro file `.pipe.yaml` come singolo nodo. |
+| **Galaxy** | Esegue un workflow Galaxy importato (`.ga`) su un server o con Planemo, esclusivamente nel run completo. |
 | **nf-core** | Esegue una pipeline nf-core o Nextflow (catalogo di nf-co.re, repository o cartella) con il samplesheet ricevuto dal nodo a monte, esclusivamente nel run completo. |
 | **Output** | Scrive i dati in un file, esclusivamente nel run completo. |
 
@@ -437,6 +438,60 @@ pipenode nfcore history analisi.pipe.yaml nf_rnaseq
 
 Requisiti: Nextflow nel PATH (o in `PNS_NEXTFLOW`), Java, e gli strumenti dei profili scelti (Docker, Singularity/Apptainer o conda); per la copia offline nf-core tools oppure git.
 
+## Workflow Galaxy importati
+
+Il nodo **Galaxy** esegue un workflow Galaxy esistente come un passo della pipeline: un workflow scaricato da un server (formato `.ga`), un workflow in formato gxformat2 (`.gxwf.yml`) o uno dell'[Intergalactic Workflow Commission](https://iwc.galaxyproject.org). Il workflow viene eseguito su un server Galaxy (usegalaxy.it o un altro server configurato) oppure in locale con Planemo; non viene tradotto in nodi di PipeNode, perché i passi di un workflow sono tool Galaxy il cui comando è definito dal wrapper del tool e dal server. Il nodo viene eseguito solo nel run completo; nell'anteprima live resta in attesa.
+
+### Importazione e verifica
+
+Il workflow si aggiunge dalla palette (nodo **Galaxy**), con **File → Importa workflow Galaxy…** oppure con **Apri…** nell'ispettore, scegliendo un file o indicando un URL: la pagina di un workflow pubblicato o condiviso su un server Galaxy, l'URL dell'API (`/api/workflows/<id>`) o un file `.ga` su GitHub. Il workflow scaricato viene salvato nella cartella della pipeline.
+
+Il nodo ha un ingresso per ogni ingresso dati o collezione del workflow (`in`, `in2`… nell'ordine del workflow); l'ispettore riporta la corrispondenza tra porte ed etichette, con formati e tipo di collezione. Gli ingressi parametro (testo, numeri, booleani) compaiono nella sezione **Parametri del workflow**, con il default del workflow; sono ammessi `{var:nome}`. Quando il workflow cambia e i suoi ingressi non corrispondono più alle porte, **Aggiorna le porte** le riallinea e rimuove i collegamenti a porte non più esistenti.
+
+**Verifica sul server** valuta il workflow prima del run, con un esito tra *Eseguibile*, *Eseguibile con differenze* e *Non eseguibile*:
+
+- tool di ciascun passo, anche dentro i sottoworkflow, presenti sul server alla versione indicata; per una versione assente vengono indicate le versioni installate più recenti (Galaxy esegue il passo con una versione installata, per cui l'esito è *con differenze*); un tool assente rende il workflow non eseguibile;
+- ingressi obbligatori collegati e parametri obbligatori con un valore;
+- chiave API del server;
+- passi di pausa, che richiedono un intervento manuale in Galaxy;
+- uscite etichettate (in loro assenza vengono scaricati tutti i dataset visibili della history).
+
+L'elenco dei tool del server viene conservato per un giorno; i tool nascosti (convertitori, tool interni) vengono cercati singolarmente. La stessa verifica fa parte di **Verifica** della pipeline e di `pipenode check`.
+
+### Esecuzione su un server
+
+**Esecuzione su** sceglie il server tra quelli configurati (si veda *Export verso Galaxy* per server e chiavi API); la chiave si imposta con **Chiave API…**. A ogni run:
+
+1. il workflow viene importato nell'account dell'utente, una sola volta finché il file non cambia;
+2. viene creata una history (nome predefinito *PipeNode · workflow · data*, modificabile in **History**);
+3. gli ingressi vengono caricati nella history: un ingresso dati come dataset, con il formato del workflow quando è unico; una collezione da un elenco di file, uno per riga (per esempio l'uscita di un Input con i percorsi o di un Comando `ls`), come lista o, per `list:paired`, come lista di coppie riconosciute dai suffissi `_1`/`_2` o `_R1`/`_R2`;
+4. il workflow viene invocato e il nodo riporta lo stato dell'invocazione e i job completati, in esecuzione, in coda, non riusciti e in pausa;
+5. al termine le uscite etichettate vengono scaricate in `{dir}/.pipenode/galaxy/<id>/outputs` (le collezioni in sottocartelle per elemento) e l'uscita `out` del nodo contiene l'elenco dei file.
+
+In caso di errore il messaggio indica i job non riusciti con tool, codice di uscita e ultime righe dello standard error. Interrompendo il run, l'invocazione viene annullata anche sul server. *Tentativi in caso di errore* e *Timeout* si applicano all'intera esecuzione.
+
+### Esecuzione locale con Planemo
+
+Con **Planemo (locale)** il workflow viene eseguito con `planemo run`, che avvia un Galaxy temporaneo su questa macchina e installa i tool dal ToolShed: non serve un account, ma il primo run richiede tempo e spazio su disco. Gli ingressi vengono descritti in un file `job.yml` (collezioni come liste) e le uscite vengono scaricate nella cartella del nodo. Requisiti: Planemo (`pip install planemo`) nel PATH o in `PNS_PLANEMO`.
+
+### Report, storico e RO-Crate
+
+Al termine l'ispettore presenta i collegamenti all'invocazione e alla history sul server, al report dell'invocazione (Markdown), ai job con tool, stato, tempi e metriche e all'RO-Crate dell'invocazione esportato da Galaxy, quando il server lo consente, oltre alla cronologia dei run del nodo. Nel run completo i report vengono copiati nello storico e inclusi nell'RO-Crate di PipeNode, con i collegamenti alle pagine del server.
+
+### Export e riga di comando
+
+Negli export il nodo diventa un passo bash che esegue `pipenode galaxy run` con gli stessi ingressi, parametri e server: `pipenode` deve essere disponibile dove si esegue l'export.
+
+```
+pipenode galaxy fetch https://usegalaxy.eu/published/workflow?id=…   # scarica il workflow
+pipenode galaxy inspect rnaseq-pe.ga                                 # ingressi, passi, uscite
+pipenode galaxy check rnaseq-pe.ga --server usegalaxy.it             # verifica sul server
+pipenode galaxy node rnaseq-pe.ga                                    # nodo YAML da inserire
+pipenode galaxy run rnaseq-pe.ga --input 'GTF file of annotation=genes.gtf' \
+    --input 'Collection paired FASTQ files=reads.txt' --param 'Strandedness=reverse' -o risultati
+pipenode galaxy history analisi.pipe.yaml gx_rnaseq
+```
+
 ## Riproducibilità: ambienti, versioni e provenance
 
 Una pipeline è riproducibile quando chi la riesegue, anche in un altro ambiente e a distanza di tempo, utilizza gli stessi programmi nelle stesse versioni e può documentare l'origine dei risultati. PipeNode Studio a tal fine mette a disposizione tre strumenti: un ambiente conda per nodo con il relativo lockfile, le immagini dei container fissate tramite digest e l'esportazione di un run in formato RO-Crate o W3C PROV.
@@ -596,6 +651,7 @@ Da riga di comando:
 ```
 pipenode export file.pipe.yaml --format galaxy [--galaxy-url URL] [--wrappers] [--offline] [--push] [-o cartella]
 pipenode galaxy servers | add URL [nome] | remove URL | key URL | tools URL
+                  | inspect wf.ga | check wf.ga | fetch URL | node wf.ga | run wf.ga | history file id-nodo
 ```
 
 L'opzione `--offline` utilizza l'elenco dei tool di usegalaxy.it senza contattare il server; la chiave API può essere fornita anche tramite la variabile `PNS_GALAXY_KEY`.
@@ -766,7 +822,7 @@ edges:
 
 ### Versioni del formato
 
-Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6), il formato 4 dai *Per ogni* su samplesheet o gruppi, dagli elementi per job e dal motore Nextflow (versioni successive alla 2026.12.8), il formato 5 da Esegui come, nei nodi o nelle impostazioni (versioni successive alla 2026.12.9), il formato 6 dall'unione riga per riga (versioni successive alla 2026.12.10), il formato 7 dal nodo nf-core, dai job array e dalle impostazioni `max_memory`, `max_queued` e `submit_rate` (versioni successive alla 2026.12.12). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
+Il campo `pipenode:` indica la versione del formato. PipeNode Studio salva ciascun file con la versione più bassa in grado di descriverne il contenuto: una pipeline che non utilizza le funzioni del formato 2 (parametri tipizzati, moduli e versioni, ambienti conda, limite di memoria, cluster) rimane al formato 1 ed è leggibile anche dalle versioni 2026.12.4 e precedenti; una pipeline che le utilizza dichiara il formato 2. Il formato 3 è richiesto dai nodi Ripeti e dai tentativi in caso di errore (versioni successive alla 2026.12.6), il formato 4 dai *Per ogni* su samplesheet o gruppi, dagli elementi per job e dal motore Nextflow (versioni successive alla 2026.12.8), il formato 5 da Esegui come, nei nodi o nelle impostazioni (versioni successive alla 2026.12.9), il formato 6 dall'unione riga per riga (versioni successive alla 2026.12.10), il formato 7 dal nodo nf-core, dai job array e dalle impostazioni `max_memory`, `max_queued` e `submit_rate` (versioni successive alla 2026.12.12), il formato 8 dal nodo Galaxy (versioni successive alla 2026.12.13). Una versione precedente del programma rifiuta un formato più recente con un messaggio, anziché ignorarne i campi. I file in un formato precedente vengono aggiornati automaticamente all'apertura. I file scritti da DataPipe con il campo `datapipe:` vengono letti senza modifiche.
 
 `pipenode check` (e **Verifica** nell'interfaccia) segnala i campi non riconosciuti da PipeNode Studio, con il relativo numero di riga: si tratta di norma di errori di battitura (`condaa`, `tipe`), che altrimenti verrebbero ignorati e persi al primo salvataggio.
 
@@ -811,7 +867,7 @@ vars:
 | Campo | Significato |
 | --- | --- |
 | `id` | identificatore univoco, utilizzato negli archi e da `--until` |
-| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `nfcore`, `output` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `nfcore`, `galaxy`, `output` |
 | `label` | etichetta visualizzata nel canvas |
 | `pos` | posizione `[x, y]` nel canvas |
 | `flags` | `effects`, `nondeterministic`, `full_input` |
@@ -837,6 +893,7 @@ vars:
 | `repeat` | `body` (`command`, `script`, `pipeline`) e i campi del corpo, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` e `test_args` (test comando), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (ingressi costanti) |
 | `subpipeline` | `pipeline` (percorso del file o `module:nome@vincolo`), `output_node`, `set_vars` |
 | `nfcore` | `nf_pipeline` (`nf-core/<nome>`, `owner/repo`, URL o cartella), `nf_revision`, `nf_profile`, `nf_params` (`nome: valore`), `nf_offline`, `args` (opzioni di `nextflow run`), `cpus`, `mem_limit`, `env` |
+| `galaxy` | `gx_workflow` (file `.ga` o `.gxwf.yml`), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` per l'esecuzione locale), `gx_inputs` (etichette degli ingressi dati, nell'ordine delle porte), `gx_params` (`etichetta: valore`), `gx_history` |
 | `output` | `path` |
 
 Per argomenti lunghi o contenenti virgolette è preferibile la forma YAML a elenco (`args: ["-F", "\t", "$3 > 10"]`); il codice degli script si scrive come blocco `|`.
@@ -850,6 +907,7 @@ Un arco è una coppia `[nodo.porta, nodo.porta]`, dall'uscita all'ingresso. Le p
 | Input | nessuno | `out` |
 | Comando, Script, Per ogni, Sotto-pipeline | `in`, `in2`… (secondo `inputs`) | `out`, `err` |
 | nf-core | `in` (samplesheet, facoltativo) | `out` (elenco dei file dei risultati), `err` (log di Nextflow) |
+| Galaxy | `in`, `in2`… (secondo `gx_inputs`) | `out` (elenco dei file delle uscite), `err` |
 | Condizione | `in` | `true`, `false` |
 | Unione, Porta logica | `in1`, `in2`… | `out` |
 | Output | `in` | nessuna |

@@ -9,6 +9,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/guidocauli/pipenode-studio/i18n"
+	"net/url"
+	"path/filepath"
 
 	"fmt"
 	"image/color"
@@ -41,6 +43,7 @@ func paletteTypes() []paletteType {
 		{"repeat", i18n.T("node.type.repeat"), i18n.T("node.type.repeat_desc"), "↻"},
 		{"subpipeline", i18n.T("node.type.sub"), i18n.T("node.type.sub_desc"), "▣"},
 		{"nfcore", i18n.T("node.type.nfcore"), i18n.T("node.type.nfcore_desc"), "nf"},
+		{"galaxy", i18n.T("node.type.galaxy"), i18n.T("node.type.galaxy_desc"), "gx"},
 	}
 }
 
@@ -108,6 +111,8 @@ func defaultNode(typ string) *engine.Node {
 		n.Pipeline = ""
 	case "nfcore":
 		n.NfPipeline = ""
+	case "galaxy":
+		n.GxWorkflow = ""
 	}
 	return n
 }
@@ -211,6 +216,21 @@ func baseSummary(n *engine.Node) string {
 			return i18n.T("gui.node.no_pipeline")
 		}
 		return "▣ " + n.Pipeline
+	case "galaxy":
+		if n.GxWorkflow == "" {
+			return i18n.T("eng.gx.no_workflow")
+		}
+		s := filepath.Base(n.GxWorkflow)
+		if n.GxEngine == "planemo" {
+			s += " · planemo"
+		} else if n.GxServer != "" {
+			if u, err := url.Parse(n.GxServer); err == nil && u.Host != "" {
+				s += " · " + u.Host
+			}
+		} else {
+			s += " · usegalaxy.it"
+		}
+		return s
 	case "nfcore":
 		if n.NfPipeline == "" {
 			return i18n.T("gui.node.no_pipeline")

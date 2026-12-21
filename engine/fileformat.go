@@ -35,6 +35,8 @@
 //	   (max_memory, max_queued, submit_rate). Tipo e campi nuovi: una
 //	   versione precedente non saprebbe eseguire il nodo o ignorerebbe i
 //	   limiti delle risorse.
+//	8  Nodo Galaxy (type: galaxy: gx_workflow, gx_server, gx_engine,
+//	   gx_inputs, gx_params, gx_history). Tipo nuovo.
 //
 // I gruppi di nodi (groups: id, name, desc, color, nodes, collapsed) sono
 // solo grafici e non cambiano la versione: una versione precedente li
@@ -54,7 +56,7 @@ import (
 )
 
 // FormatVersion è la versione più recente del formato che PipeNode Studio legge e scrive.
-const FormatVersion = 7
+const FormatVersion = 8
 
 // migration porta l'albero YAML di un file dalla versione from a from+1.
 type migration struct {
@@ -144,6 +146,11 @@ func migrate(root *yaml.Node) (int, error) {
 // RequiredFormat è la versione del formato più bassa che descrive la
 // pipeline: quella con cui si salva.
 func RequiredFormat(p *Pipeline) int {
+	for _, n := range p.Nodes {
+		if n.Type == TypeGalaxy {
+			return 8
+		}
+	}
 	if s := p.Settings; s != nil && (s.MaxMemory != 0 || s.MaxQueued != 0 || s.SubmitRate != 0) {
 		return 7
 	}

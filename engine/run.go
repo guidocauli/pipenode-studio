@@ -420,9 +420,9 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 		base.Message = i18n.T("eng.msg.effects")
 		return &Outcome{Result: base}
 	}
-	if n.Type == TypeNfCore && r.opt.Mode != ModeFull {
+	if (n.Type == TypeNfCore || n.Type == TypeGalaxy) && r.opt.Mode != ModeFull {
 		base.Status = StWaiting
-		base.Message = i18n.T("eng.nfcore.full_only")
+		base.Message = i18n.T(map[bool]string{true: "eng.nfcore.full_only", false: "eng.gx.full_only"}[n.Type == TypeNfCore])
 		return &Outcome{Result: base}
 	}
 	if r.opt.Mode != ModeFull && r.previewBlocked(n) {
@@ -433,7 +433,7 @@ func (r *Runner) runNode(ctx context.Context, n *Node, send func(Result)) *Outco
 
 	// Cache.
 	key, dkey := "", ""
-	cacheable := r.opt.Cache != nil && n.Type != TypeNfCore && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.runAs(n) == nil && r.chains[n.ID] == nil
+	cacheable := r.opt.Cache != nil && n.Type != TypeNfCore && n.Type != TypeGalaxy && !n.HasFlag(FlagNondeterministic) && !n.HasEffects() && r.runAs(n) == nil && r.chains[n.ID] == nil
 	if cacheable {
 		key, err = r.cacheKey(n, ins)
 		if err != nil {
@@ -703,6 +703,8 @@ func (r *Runner) exec(ctx context.Context, n *Node, ins []inPkt, active []inPkt,
 		return r.execSub(ctx, n, ins[0].pkt, nil, sample)
 	case TypeNfCore:
 		return r.execNfCore(ctx, n, ins)
+	case TypeGalaxy:
+		return r.execGalaxy(ctx, n, ins)
 	case TypeLogic:
 		return r.execLogic(n, ins, sample)
 	case TypeMerge:

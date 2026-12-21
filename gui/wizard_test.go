@@ -29,6 +29,7 @@ func TestNodeWizards(t *testing.T) {
 		"subpipeline": func(n *engine.Node) { n.Pipeline = "other.pipe.yaml" },
 		"condition":   func(n *engine.Node) {},
 		"nfcore":      func(n *engine.Node) { n.NfPipeline = "nf-core/demo" },
+		"galaxy":      func(n *engine.Node) { n.GxWorkflow = "wf.ga" },
 	}
 	for _, pt := range paletteTypes() {
 		before := len(a.p.Nodes)

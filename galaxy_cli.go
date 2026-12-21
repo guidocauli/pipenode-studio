@@ -84,6 +84,9 @@ func cmdGalaxy(args []string) error {
 	if len(args) == 0 {
 		args = []string{"servers"}
 	}
+	if galaxyWFCommands[args[0]] {
+		return cmdGalaxyWorkflow(args[0], args[1:])
+	}
 	fs := flag.NewFlagSet("galaxy", flag.ExitOnError)
 	fs.Usage = usage
 	pos, err := parse(fs, args[1:])

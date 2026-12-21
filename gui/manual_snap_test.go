@@ -216,6 +216,51 @@ func TestManualScreenshots(t *testing.T) {
 			shot("nfcore")
 		}
 
+		// nodo Galaxy: workflow importato, ingressi dai nodi a monte, parametri e report
+		{
+			dir := t.TempDir()
+			wf := filepath.Join("..", "engine", "testdata", "galaxy", "rnaseq-pe.ga")
+			b, err := os.ReadFile(wf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			os.WriteFile(filepath.Join(dir, "rnaseq-pe.ga"), b, 0o644)
+			w, err := engine.ParseGalaxyWorkflow(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := engine.NewGalaxyNode("rnaseq-pe.ga", w, "")
+			g.Pos = [2]float64{360, 160}
+			g.GxParams = map[string]string{"Reference genome": "hg38", "Strandedness": "reverse", "Use featureCounts for generating count tables": "true"}
+			reads := map[string]string{i18n.Italian: "letture appaiate", i18n.English: "paired reads"}[lang]
+			p := &engine.Pipeline{Dir: dir, Nodes: []*engine.Node{
+				{ID: "reads", Type: engine.TypeInput, Label: reads, Pos: [2]float64{40, 100}, Source: engine.SourceText,
+					Text: "data/WT1_R1.fastq.gz\ndata/WT1_R2.fastq.gz\ndata/KO1_R1.fastq.gz\ndata/KO1_R2.fastq.gz\n"},
+				{ID: "gtf", Type: engine.TypeInput, Label: "genes.gtf", Pos: [2]float64{40, 260}, Source: engine.SourceText, Text: "chr1\tHAVANA\tgene\t11869\t14409\n"},
+				g,
+			}, Edges: []engine.Edge{{From: "reads.out", To: g.ID + ".in"}, {From: "gtf.out", To: g.ID + ".in2"}}}
+			path := filepath.Join(dir, "rnaseq.pipe.yaml")
+			p.Save(path)
+			a.load(p, path)
+			a.graph.fit()
+			a.results["reads"] = engine.Result{Node: "reads", Status: engine.StOK, Mode: engine.ModeFull}
+			a.results["gtf"] = engine.Result{Node: "gtf", Status: engine.StOK, Mode: engine.ModeFull}
+			a.results[g.ID] = engine.Result{Node: g.ID, Status: engine.StOK, Mode: engine.ModeFull, Duration: 3_960_000,
+				Message: i18n.T("eng.gx.done", w.Name, "usegalaxy.it", 78) + "\n" + i18n.T("eng.gx.files", 41, "outputs"), Reports: map[string]string{
+					engine.ReportGxInvocation: "https://usegalaxy.it/workflows/invocations/5f1c0a9b2d3e4f60",
+					engine.ReportGxHistory:    "https://usegalaxy.it/histories/view?id=8a7b6c5d4e3f2a10",
+					engine.ReportGxReport:     filepath.Join(dir, "invocation_report.md"),
+					engine.ReportGxJobs:       filepath.Join(dir, "jobs.json"),
+					engine.ReportOutdir:       filepath.Join(dir, ".pipenode", "galaxy", g.ID, "outputs")}}
+			a.sectionOpen("", false)
+			for _, k := range []string{"gui.gx.sec_run", "gui.gx.sec_params", "gui.nf.sec_reports"} {
+				a.secOpen[i18n.T(k)] = true
+			}
+			a.selectNode(g.ID)
+			a.graph.Refresh()
+			shot("galaxynode")
+		}
+
 		// tutorial: il pannello del passo dentro il wizard del nodo Input
 		a.dirty = false
 		a.startTutorial()

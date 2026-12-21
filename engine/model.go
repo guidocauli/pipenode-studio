@@ -30,6 +30,7 @@ const (
 	TypeLogic     = "logic"
 	TypeRepeat    = "repeat"
 	TypeNfCore    = "nfcore"
+	TypeGalaxy    = "galaxy"
 )
 
 // Verifica della condizione di un nodo Ripeti.
@@ -217,6 +218,18 @@ type Node struct {
 	NfProfile  string            `yaml:"nf_profile,omitempty" json:"nf_profile,omitempty"`
 	NfOffline  bool              `yaml:"nf_offline,omitempty" json:"nf_offline,omitempty"`
 
+	// galaxy: workflow Galaxy (.ga o gxformat2) da eseguire su un server
+	// (gx_server, default usegalaxy.it) o in locale con Planemo
+	// (gx_engine: planemo). gx_inputs: etichette degli ingressi dati del
+	// workflow, nell'ordine delle porte in, in2…; gx_params: valori degli
+	// ingressi parametro (etichetta -> valore); gx_history: nome della history.
+	GxWorkflow string            `yaml:"gx_workflow,omitempty" json:"gx_workflow,omitempty"`
+	GxServer   string            `yaml:"gx_server,omitempty" json:"gx_server,omitempty"`
+	GxEngine   string            `yaml:"gx_engine,omitempty" json:"gx_engine,omitempty"`
+	GxInputs   []string          `yaml:"gx_inputs,omitempty,flow" json:"gx_inputs,omitempty"`
+	GxParams   map[string]string `yaml:"gx_params,omitempty" json:"gx_params,omitempty"`
+	GxHistory  string            `yaml:"gx_history,omitempty" json:"gx_history,omitempty"`
+
 	// subpipeline (e foreach con Body = pipeline)
 	Pipeline   string            `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`
 	OutputNode string            `yaml:"output_node,omitempty" json:"output_node,omitempty"`
@@ -346,6 +359,8 @@ func (n *Node) NumInputs() int {
 		return n.Inputs
 	case TypeCondition, TypeOutput, TypeForEach, TypeSub, TypeNfCore:
 		return 1
+	case TypeGalaxy:
+		return len(n.GxInputs)
 	}
 	return 0
 }
@@ -372,7 +387,7 @@ func (n *Node) OutPorts() []string {
 	switch n.Type {
 	case TypeInput, TypeMerge, TypeLogic:
 		return []string{"out"}
-	case TypeCommand, TypeScript, TypeForEach, TypeSub, TypeRepeat, TypeNfCore:
+	case TypeCommand, TypeScript, TypeForEach, TypeSub, TypeRepeat, TypeNfCore, TypeGalaxy:
 		return []string{"out", "err"}
 	case TypeCondition:
 		return []string{"true", "false"}
@@ -406,7 +421,7 @@ func (n *Node) BodyIsScript() bool {
 // CanRetry: il nodo ammette i tentativi ripetuti.
 func (n *Node) CanRetry() bool {
 	switch n.Type {
-	case TypeCommand, TypeScript, TypeForEach, TypeRepeat, TypeNfCore:
+	case TypeCommand, TypeScript, TypeForEach, TypeRepeat, TypeNfCore, TypeGalaxy:
 		return true
 	}
 	return false
@@ -480,6 +495,20 @@ func (p *Pipeline) Validate() ([]*Node, error) {
 		case TypeRepeat:
 			if err := n.checkRepeat(); err != nil {
 				return nil, fmt.Errorf("%s: %w", n.Name(), err)
+			}
+		case TypeGalaxy:
+			if strings.TrimSpace(n.GxWorkflow) == "" {
+				return nil, fmt.Errorf("%s: %s", n.Name(), i18n.T("eng.gx.no_workflow"))
+			}
+			if n.GxEngine != "" && n.GxEngine != "planemo" {
+				return nil, fmt.Errorf(i18n.T("eng.gx.bad_engine"), n.Name(), n.GxEngine)
+			}
+			seen := map[string]bool{}
+			for _, l := range n.GxInputs {
+				if l == "" || seen[l] {
+					return nil, fmt.Errorf(i18n.T("eng.gx.bad_inputs"), n.Name())
+				}
+				seen[l] = true
 			}
 		case TypeNfCore:
 			if strings.TrimSpace(n.NfPipeline) == "" {

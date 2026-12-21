@@ -2,7 +2,9 @@
 package engine
 
 import (
+	"context"
 	"github.com/guidocauli/pipenode-studio/i18n"
+	"time"
 
 	"fmt"
 	"os"
@@ -52,6 +54,39 @@ func checkAt(p *Pipeline, depth int) []string {
 				path := r.resolvePath(r.subst(n.Path, nil))
 				if _, err := os.Stat(path); err != nil {
 					probs = append(probs, fmt.Sprintf(i18n.T("eng.check.input_missing"), n.Name(), path))
+				}
+			}
+		case TypeGalaxy:
+			w, err := LoadGalaxyWorkflow(r.subst(n.GxWorkflow, nil), r.p.Dir)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", n.Name(), err))
+				continue
+			}
+			connected := map[string]bool{}
+			for i, l := range n.GxInputs {
+				port := "in"
+				if i > 0 {
+					port = fmt.Sprintf("in%d", i+1)
+				}
+				for _, e := range r.p.Edges {
+					if e.To == n.ID+"."+port {
+						connected[l] = true
+					}
+				}
+			}
+			if SyncGalaxyNode(&Node{GxInputs: append([]string(nil), n.GxInputs...)}, w) {
+				probs = append(probs, fmt.Sprintf("%s: %s", n.Name(), i18n.T("eng.gx.inputs_changed")))
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+			c := CheckGalaxyWorkflow(ctx, w, n, r.subst(n.GxServer, nil), connected)
+			cancel()
+			for _, is := range c.Issues {
+				if is.Level == GxIssueErr {
+					if is.Step != "" {
+						probs = append(probs, fmt.Sprintf("%s: %s: %s", n.Name(), is.Step, is.Msg))
+					} else {
+						probs = append(probs, fmt.Sprintf("%s: %s", n.Name(), is.Msg))
+					}
 				}
 			}
 		case TypeNfCore:

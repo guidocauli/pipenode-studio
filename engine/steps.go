@@ -26,7 +26,7 @@ const (
 // Ogni nodo diventa steps/<id>.sh (per Nextflow bin/pns_<id>.sh); lo stato tra i passi (dati, porte attive,
 // exit code) sta nella cartella work/.
 func ExportSteps(p *Pipeline, version, format string) (map[string]string, error) {
-	p = LowerNfCore(p)
+	p = LowerExternal(p)
 	// make non ripete i passi: i tentativi restano nello script del passo;
 	// Snakemake, Nextflow e DAGMan li gestiscono da sé (native).
 	_, blocks, err := exportBashPlan(p, version, format != FormatMake)

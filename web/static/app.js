@@ -93,6 +93,7 @@ const TYPES = {
   repeat:    { name: t('node.type.repeat'),    ic: '↻',  color: '#f08a7a',            desc: t('node.type.repeat_desc') },
   subpipeline: { name: t('node.type.sub'), ic: '▣', color: '#9fd36a',       desc: t('node.type.sub_desc') },
   nfcore:    { name: t('node.type.nfcore'),    ic: 'nf', color: '#3fbf8f',            desc: t('node.type.nfcore_desc') },
+  galaxy:    { name: t('node.type.galaxy'),    ic: 'gx', color: '#f2c14e',            desc: t('node.type.galaxy_desc') },
 };
 
 // Icone dei tipi di nodo: gli stessi disegni della GUI nativa (gui/nodeicons.go).
@@ -106,6 +107,7 @@ const NODE_SVG = {
   output: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 16v4h16v-4"/>',
   foreach: '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><circle cx="5" cy="6" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="C" stroke="none"/><circle cx="5" cy="18" r="1.6" fill="C" stroke="none"/>',
   repeat: '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 3.5v4h-4"/>',
+  galaxy: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 12c0-1.5 1.5-2.5 3-2 2 .7 2.4 3.6.6 5.3-2.2 2-6 1.6-7.6-1.1-1.8-3 .1-7 3.6-7.7 2.2-.4 4.3.4 5.6 1.9"/><circle cx="12" cy="12" r=".9"/>',
   nfcore: '<rect x="2.5" y="5" width="19" height="14" rx="3" stroke-dasharray="3 2"/><circle cx="7" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="17" cy="12" r="1.8"/><path d="M8.8 12h1.4"/><path d="M13.8 12h1.4"/>',
   subpipeline: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/><path d="M10.5 8.5H13a2.5 2.5 0 0 1 2.5 2.5v2.5"/>',
 };
@@ -205,13 +207,14 @@ function inPorts(n) {
     return Array.from({ length: k }, (_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
   }
   if (n.type === 'condition' || n.type === 'output' || n.type === 'foreach' || n.type === 'subpipeline' || n.type === 'nfcore') return ['in'];
+  if (n.type === 'galaxy') return (n.gx_inputs || []).map((_, i) => (i === 0 ? 'in' : 'in' + (i + 1)));
   return [];
 }
 
 function outPorts(n) {
   switch (n.type) {
     case 'input': case 'merge': case 'logic': return ['out'];
-    case 'command': case 'script': case 'foreach': case 'subpipeline': case 'repeat': case 'nfcore': return ['out', 'err'];
+    case 'command': case 'script': case 'foreach': case 'subpipeline': case 'repeat': case 'nfcore': case 'galaxy': return ['out', 'err'];
     case 'condition': return ['true', 'false'];
   }
   return [];
@@ -224,7 +227,7 @@ const refNode = (r) => r.slice(0, r.lastIndexOf('.'));
 const refPort = (r) => r.slice(r.lastIndexOf('.') + 1);
 
 function newId(type) {
-  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub', repeat: 'rep', nfcore: 'nf' }[type];
+  const pre = { input: 'in', command: 'cmd', script: 'scr', condition: 'cond', merge: 'merge', logic: 'gate', output: 'out', foreach: 'each', subpipeline: 'sub', repeat: 'rep', nfcore: 'nf', galaxy: 'gx' }[type];
   let i = 1;
   while (nodeById(pre + i)) i++;
   return pre + i;
@@ -243,6 +246,7 @@ function defaults(type) {
     case 'subpipeline': return { pipeline: '' };
     case 'repeat': return { body: 'command', program: 'sed', args: ['s/  */ /g'], input: 'stdin', output: 'stdout', test: 'converged' };
     case 'nfcore': return { nf_pipeline: '' };
+    case 'galaxy': return { gx_workflow: '' };
   }
   return {};
 }
@@ -437,6 +441,7 @@ function baseSummary(n) {
       (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
     case 'subpipeline': return '▣ ' + (n.pipeline || t('gui.node.no_pipeline'));
     case 'repeat': return '↻ ' + (n.body === 'pipeline' ? n.pipeline : n.body === 'script' ? n.lang + t('gui.node.script_suffix') : [n.program, joinArgs(n.args)].join(' '));
+    case 'galaxy': return n.gx_workflow ? [n.gx_workflow.split('/').pop(), n.gx_engine === 'planemo' ? '· planemo' : '· ' + (n.gx_server || 'https://usegalaxy.it').replace(/^https?:\/\//, '')].join(' ') : t('eng.gx.no_workflow');
     case 'nfcore': return n.nf_pipeline ? [n.nf_pipeline, n.nf_revision, n.nf_profile ? '· ' + n.nf_profile : '', n.nf_offline ? '· offline' : ''].filter(Boolean).join(' ') : t('gui.node.no_pipeline');
   }
   return '';
@@ -1154,12 +1159,15 @@ function renderInspector() {
     case 'nfcore':
       box.append(...nfcoreFields(n));
       break;
+    case 'galaxy':
+      box.append(...galaxyFields(n));
+      break;
     case 'output':
       box.append(field(t('gui.output.dest'), textInput(n, 'path', { mono: true, placeholder: '{dir}/risultato.txt' }),
         t('gui.output.dest_help')));
       break;
   }
-  if (['command', 'script', 'foreach', 'repeat', 'nfcore'].includes(n.type)) box.append(...retryFields(n));
+  if (['command', 'script', 'foreach', 'repeat', 'nfcore', 'galaxy'].includes(n.type)) box.append(...retryFields(n));
   if (['command', 'script'].includes(n.type) || (['foreach', 'repeat'].includes(n.type) && n.body !== 'pipeline') ||
     (n.type === 'input' && n.source === 'command')) box.append(...nodeRunAs(n));
   const conn = connectSelect(n);
@@ -2196,6 +2204,114 @@ function parseNfParams(s) {
     if (k) out[k] = i < 0 ? '' : l.slice(i + 1).trim();
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+// galaxyFields: workflow Galaxy (file o URL), server o Planemo, history,
+// parametri del workflow, verifica e report dell'ultimo run.
+function galaxyFields(n) {
+  const info = el('div', { class: 'substatus' });
+  const params = el('div', {});
+  const status = el('div', { class: 'substatus' });
+  const wf = textInput(n, 'gx_workflow', { mono: true, placeholder: 'workflow.ga' });
+  const apply = (r) => {
+    const w = r.workflow;
+    const ins = r.data_inputs || [];
+    const changed = JSON.stringify(ins) !== JSON.stringify(n.gx_inputs || []);
+    if (ins.length) n.gx_inputs = ins; else delete n.gx_inputs;
+    if (!n.label || n.label === 'Galaxy') n.label = w.name;
+    const lines = [t('gui.gx.info').replace('%s', w.name).replace('%d', (w.steps || []).length).replace('%d', (w.outputs || []).length)];
+    ins.forEach((l, i) => {
+      const x = w.inputs.find((y) => y.label === l) || {};
+      lines.push((i ? 'in' + (i + 1) : 'in') + ' → ' + l + (x.kind === 'collection' ? ' (' + x.collection_type + ')' : x.formats ? ' (' + x.formats.join(', ') + ')' : ''));
+    });
+    info.textContent = lines.join('\n');
+    info.style.whiteSpace = 'pre-line';
+    params.textContent = '';
+    const ps = w.inputs.filter((x) => x.kind === 'parameter');
+    if (ps.length) params.append(el('h4', { text: t('gui.gx.sec_params') }));
+    for (const x of ps) {
+      const cur = (n.gx_params && n.gx_params[x.label]) || '';
+      const set = (v) => {
+        n.gx_params = n.gx_params || {};
+        if (v === '') delete n.gx_params[x.label]; else n.gx_params[x.label] = v;
+        if (!Object.keys(n.gx_params).length) delete n.gx_params;
+        onEdit(n);
+      };
+      let ctl;
+      if (x.param_type === 'boolean') {
+        ctl = el('select', { onchange: (ev) => set(ev.target.value) }, ['', 'true', 'false'].map((o) => el('option', { value: o, text: o || (x.default ? t('gui.nf.default').replace('%s', x.default) : '—') })));
+        ctl.value = cur;
+      } else {
+        ctl = el('input', { type: 'text', value: cur, placeholder: x.default || '', spellcheck: 'false', oninput: (ev) => set(ev.target.value.trim()) });
+      }
+      params.append(field(x.label + (x.optional || x.default ? '' : ' *') + '  (' + x.param_type + ')', ctl, x.annotation || ''));
+    }
+    if (changed) { pruneEdges(); onEdit(n); }
+  };
+  const load = async (body) => {
+    status.className = 'substatus';
+    status.textContent = '…';
+    let r;
+    try { r = await apiJSON('/api/gxwf/inspect', Object.assign({ dir: S.p.dir || '' }, body)); } catch (e) { r = { error: e.message }; }
+    if (r.error) { status.className = 'substatus bad'; status.textContent = r.error; return; }
+    status.textContent = '';
+    if (r.path && r.path !== n.gx_workflow) {
+      const d = (S.p.dir || '').replace(/\/$/, '');
+      n.gx_workflow = d && r.path.startsWith(d + '/') ? r.path.slice(d.length + 1) : r.path;
+      wf.value = n.gx_workflow;
+      onEdit(n);
+    }
+    apply(r);
+  };
+  wf.addEventListener('change', () => load({ workflow: n.gx_workflow || '' }));
+  const urlIn = el('input', { type: 'text', placeholder: t('gui.gx.url_ph'), spellcheck: 'false' });
+  const fetchBtn = el('button', { text: t('gui.gx.download'), onclick: () => urlIn.value.trim() && load({ url: urlIn.value.trim() }) });
+  const eng = el('select', { onchange: (ev) => {
+    if (ev.target.value === 'planemo') { n.gx_engine = 'planemo'; delete n.gx_server; }
+    else { delete n.gx_engine; if (ev.target.value === 'https://usegalaxy.it') delete n.gx_server; else n.gx_server = ev.target.value; }
+    onEdit(n);
+  } });
+  (async () => {
+    let servers = [];
+    try { servers = await apiJSON('/api/galaxy/servers'); } catch (e) { /* senza elenco: solo usegalaxy.it */ }
+    if (!servers.length) servers = [{ url: 'https://usegalaxy.it', name: 'UseGalaxy.it' }];
+    if (n.gx_server && !servers.some((s) => s.url === n.gx_server)) servers.unshift({ url: n.gx_server, name: n.gx_server });
+    for (const s of servers) eng.append(el('option', { value: s.url, text: s.name + (s.has_key ? ' 🔑' : '') }));
+    eng.append(el('option', { value: 'planemo', text: t('gui.gx.planemo') }));
+    eng.value = n.gx_engine === 'planemo' ? 'planemo' : (n.gx_server || 'https://usegalaxy.it');
+  })();
+  const checkOut = el('div', { class: 'substatus' });
+  checkOut.style.whiteSpace = 'pre-line';
+  const check = el('button', { text: t('gui.gx.check'), title: t('gui.gx.check_tip'), onclick: async () => {
+    checkOut.className = 'substatus';
+    checkOut.textContent = t('gui.gx.checking');
+    const connected = (n.gx_inputs || []).filter((_, i) => S.p.edges.some((e) => e.to === n.id + '.' + (i ? 'in' + (i + 1) : 'in')));
+    let r;
+    try { r = await apiJSON('/api/gxwf/check', { workflow: n.gx_workflow || '', dir: S.p.dir || '', server: n.gx_server || '', engine: n.gx_engine || '', params: n.gx_params || {}, connected }); } catch (e) { r = { error: e.message }; }
+    if (r.error) { checkOut.className = 'substatus bad'; checkOut.textContent = r.error; return; }
+    checkOut.className = 'substatus' + (r.check.verdict === 'fail' ? ' bad' : '');
+    checkOut.textContent = r.text;
+  } });
+  if (n.gx_workflow) load({ workflow: n.gx_workflow });
+  const out = [
+    field(t('gui.gx.workflow'), wf, t('gui.gx.workflow_help')),
+    field(t('gui.gx.url'), el('div', { class: 'f inline' }, urlIn, fetchBtn), t('gui.gx.url_help')),
+    status, info,
+    el('h4', { text: t('gui.gx.sec_run') }),
+    field(t('gui.gx.engine'), eng, t('gui.gx.engine_help')),
+    field(t('gui.gx.history'), textInput(n, 'gx_history', { placeholder: t('gui.gx.history_ph') }), t('gui.gx.history_help')),
+    check, checkOut, params,
+  ];
+  const res = S.results[n.id];
+  if (res && res.reports) {
+    out.push(el('h4', { text: t('gui.nf.sec_reports') }));
+    for (const [k, label] of [['invocation', 'gui.gx.rep_invocation'], ['history', 'gui.gx.rep_history'], ['gx_report', 'gui.gx.rep_report'], ['gx_jobs', 'gui.gx.rep_jobs'], ['gx_crate', 'gui.gx.rep_crate'], ['outdir', 'gui.nf.rep_outdir']]) {
+      const v = res.reports[k];
+      if (!v) continue;
+      out.push(field(t(label), /^https?:/.test(v) ? el('a', { href: v, target: '_blank', rel: 'noopener', text: v }) : el('code', { text: v })));
+    }
+  }
+  return out;
 }
 
 // nfcoreFields: pipeline (con il catalogo di nf-co.re), revisione, profili,

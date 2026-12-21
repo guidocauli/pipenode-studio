@@ -89,6 +89,11 @@
    "after": "### Scelta della pipeline",
    "image": "nfcore",
    "caption": "Un nodo nf-core tra il samplesheet e un filtro dei file BAM: nell'ispettore pipeline, revisione, profili, parametri, report dell'ultimo run e cronologia."
+  },
+  {
+   "after": "### Importazione e verifica",
+   "image": "galaxynode",
+   "caption": "Un workflow dell'Intergalactic Workflow Commission importato come nodo Galaxy: le porte corrispondono agli ingressi dati del workflow; nell'ispettore server, chiave API, verifica e parametri del workflow."
   }
  ],
  "en": [
@@ -181,6 +186,11 @@
    "after": "### Choosing the pipeline",
    "image": "nfcore",
    "caption": "An nf-core node between the samplesheet and a filter of the BAM files: in the inspector pipeline, revision, profiles, parameters, reports of the last run and history."
+  },
+  {
+   "after": "### Import and check",
+   "image": "galaxynode",
+   "caption": "An Intergalactic Workflow Commission workflow imported as a Galaxy node: the ports correspond to the data inputs of the workflow; in the inspector server, API key, check and workflow parameters."
   }
  ]
 }

@@ -46,7 +46,7 @@ var (
 		"input": rgb(0x5aa9ff), "command": rgb(0x4fd1c5), "script": rgb(0xb18cff),
 		"condition": rgb(0xe8b04b), "merge": rgb(0x8fb3c9), "output": rgb(0xf0a35e),
 		"foreach": rgb(0xe07bb0), "subpipeline": rgb(0x9fd36a), "logic": rgb(0x7fb2ff),
-		"repeat": rgb(0xf08a7a), "nfcore": rgb(0x3fbf8f),
+		"repeat": rgb(0xf08a7a), "nfcore": rgb(0x3fbf8f), "galaxy": rgb(0xf2c14e),
 	}
 )
 

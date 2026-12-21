@@ -378,6 +378,8 @@ func (a *App) typeFields(box *fyne.Container, n *engine.Node) {
 		a.subInspector(box, n)
 	case engine.TypeNfCore:
 		a.nfcoreInspector(box, n)
+	case engine.TypeGalaxy:
+		a.galaxyInspector(box, n)
 	case engine.TypeOutput:
 		box.Add(field(i18n.T("gui.output.dest"), entry(n.Path, "{dir}/risultato.txt", true, func(s string) { n.Path = s; a.onEdit(true) }),
 			i18n.T("gui.output.dest_help")))

@@ -695,14 +695,14 @@ func NfCommand(n *Node) string {
 	return JoinArgs(parts[:1]) + " " + JoinArgs(parts[1:])
 }
 
-// LowerNfCore restituisce una copia della pipeline in cui ogni nodo nf-core è
+// LowerExternal restituisce una copia della pipeline in cui ogni nodo nf-core è
 // un nodo Script bash che lancia nextflow run: così gli export (bash, make,
 // Snakemake, DAGMan, Nextflow, CWL, Galaxy, Python) lo trattano come un passo
 // qualsiasi. Senza nodi nf-core restituisce la pipeline stessa.
-func LowerNfCore(p *Pipeline) *Pipeline {
+func LowerExternal(p *Pipeline) *Pipeline {
 	has := false
 	for _, n := range p.Nodes {
-		if n.Type == TypeNfCore {
+		if n.Type == TypeNfCore || n.Type == TypeGalaxy {
 			has = true
 			break
 		}
@@ -717,6 +717,18 @@ func LowerNfCore(p *Pipeline) *Pipeline {
 		connected[e.To] = true
 	}
 	for i, n := range p.Nodes {
+		if n.Type == TypeGalaxy {
+			s := *n
+			s.Type, s.Lang, s.Interpreter = TypeScript, "bash", ""
+			s.Code, s.Args = gxScript(p, n)
+			s.Input, s.Output, s.Inputs = "file", "", len(n.GxInputs)
+			if s.Inputs == 0 {
+				s.Input = "none"
+			}
+			s.GxWorkflow, s.GxServer, s.GxEngine, s.GxInputs, s.GxParams, s.GxHistory = "", "", "", nil, nil, ""
+			cp.Nodes[i] = &s
+			continue
+		}
 		if n.Type != TypeNfCore {
 			cp.Nodes[i] = n
 			continue
@@ -821,5 +833,44 @@ func nfCoreScript(p *Pipeline, n *Node, hasInput bool) (string, []string) {
 	w("set -o pipefail\n")
 	w("(cd \"$launch\" && \"${PNS_NEXTFLOW:-nextflow}\" %s) >&2\n", strings.Join(cmd, " "))
 	w("find %s -type f | LC_ALL=C sort\n", outdir)
+	return b.String(), args
+}
+
+// gxScript è lo script bash equivalente a un nodo Galaxy: pipenode galaxy run
+// con gli ingressi del nodo ({in}, {in2}… come argomenti) e i parametri.
+func gxScript(p *Pipeline, n *Node) (string, []string) {
+	var b strings.Builder
+	var args []string
+	arg := func(v string) string {
+		args = append(args, v)
+		return fmt.Sprintf("\"$%d\"", len(args))
+	}
+	wf := n.GxWorkflow
+	if !filepath.IsAbs(wf) && p.Dir != "" && !placeholderRe.MatchString(wf) {
+		wf = filepath.Join(p.Dir, wf)
+	}
+	cmd := []string{`"${PNS_PIPENODE:-pipenode}"`, "galaxy", "run", arg(wf)}
+	if n.GxEngine == "planemo" {
+		cmd = append(cmd, "--planemo")
+	} else {
+		cmd = append(cmd, "--server", arg(orDefault(n.GxServer, DefaultGalaxyURL)))
+	}
+	for i, l := range n.GxInputs {
+		ph := "{in}"
+		if i > 0 {
+			ph = fmt.Sprintf("{in%d}", i+1)
+		}
+		args = append(args, ph)
+		cmd = append(cmd, "--input", fmt.Sprintf("%s=\"$%d\"", shq(l), len(args)))
+	}
+	for _, k := range sortedKeys(n.GxParams) {
+		cmd = append(cmd, "--param", shq(k)+"="+arg(n.GxParams[k]))
+	}
+	if n.GxHistory != "" {
+		cmd = append(cmd, "--history", arg(n.GxHistory))
+	}
+	fmt.Fprintf(&b, "# Galaxy: %s\nset -eu\n", strings.ReplaceAll(n.GxWorkflow, "\n", " "))
+	fmt.Fprintf(&b, "out=\"${PNS_GALAXY_DIR:-$PWD/galaxy}/%s\"\nmkdir -p \"$out\"\n", n.ID)
+	fmt.Fprintf(&b, "%s -o \"$out\"\n", strings.Join(cmd, " "))
 	return b.String(), args
 }

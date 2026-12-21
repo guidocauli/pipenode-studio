@@ -150,6 +150,9 @@ func CrateMetadata(rec *RunRecord) ([]byte, error) {
 		for _, k := range sortedKeys(n.Reports) {
 			f := n.Reports[k]
 			e := jsonld{"@id": f, "@type": "File", "name": n.Name + " · " + k, "encodingFormat": reportFormat(f)}
+			if isURL(f) {
+				e = jsonld{"@id": f, "@type": "CreativeWork", "name": n.Name + " · " + k, "url": f}
+			}
 			dataEnts = append(dataEnts, e)
 			hasPart = append(hasPart, ref(f))
 			res = append(res, ref(f))
@@ -255,7 +258,9 @@ func ExportCrate(rec *RunRecord, dest string) error {
 			}
 		}
 		for _, f := range n.Reports {
-			files[f] = filepath.Join(rec.Dir, filepath.FromSlash(f))
+			if !isURL(f) {
+				files[f] = filepath.Join(rec.Dir, filepath.FromSlash(f))
+			}
 		}
 	}
 	if strings.HasSuffix(strings.ToLower(dest), ".zip") {
@@ -436,6 +441,10 @@ func reportFormat(name string) string {
 		return "application/yaml"
 	case ".tsv":
 		return "text/tab-separated-values"
+	case ".md":
+		return "text/markdown"
+	case ".zip":
+		return "application/zip"
 	}
 	return "text/plain"
 }

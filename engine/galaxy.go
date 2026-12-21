@@ -228,7 +228,7 @@ func (w *gxWorkflow) unique(s string) string {
 
 // ExportGalaxy traduce la pipeline in un workflow Galaxy.
 func ExportGalaxy(p *Pipeline, opt GalaxyOptions) (*GalaxyExport, error) {
-	p = LowerNfCore(p)
+	p = LowerExternal(p)
 	if _, err := p.Validate(); err != nil {
 		return nil, err
 	}

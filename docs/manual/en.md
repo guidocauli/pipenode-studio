@@ -103,6 +103,7 @@ The status line at the top right reports the result of the last run; the core me
 | **For each** | Runs a command, a script or a sub-pipeline for each line, block or file. |
 | **Repeat** | Runs a command, a script or a sub-pipeline several times on its own data, until a condition is met (for example convergence). |
 | **Sub-pipeline** | Uses another `.pipe.yaml` file as a single node. |
+| **Galaxy** | Runs an imported Galaxy workflow (`.ga`) on a server or with Planemo, only in the full run. |
 | **nf-core** | Runs an nf-core or Nextflow pipeline (nf-co.re catalogue, repository or folder) with the samplesheet received from the upstream node, only in the full run. |
 | **Output** | Writes the data to a file, only in the full run. |
 
@@ -441,6 +442,60 @@ pipenode nfcore history analysis.pipe.yaml nf_rnaseq
 
 Requirements: Nextflow in the PATH (or in `PNS_NEXTFLOW`), Java, and the tools of the chosen profiles (Docker, Singularity/Apptainer or conda); for the offline copy nf-core tools or git.
 
+## Imported Galaxy workflows
+
+The **Galaxy** node runs an existing Galaxy workflow as a step of the pipeline: a workflow downloaded from a server (`.ga` format), a gxformat2 workflow (`.gxwf.yml`) or one of the [Intergalactic Workflow Commission](https://iwc.galaxyproject.org). The workflow runs on a Galaxy server (usegalaxy.it or another configured server) or locally with Planemo; it is not translated into PipeNode nodes, because the steps of a workflow are Galaxy tools whose command is defined by the tool wrapper and by the server. The node runs only in the full run; in the live preview it waits.
+
+### Import and check
+
+The workflow is added from the palette (**Galaxy** node), with **File → Import Galaxy workflow…** or with **Open…** in the inspector, by choosing a file or giving a URL: the page of a workflow published or shared on a Galaxy server, the API URL (`/api/workflows/<id>`) or a `.ga` file on GitHub. The downloaded workflow is saved in the pipeline folder.
+
+The node has one input for each data or collection input of the workflow (`in`, `in2`… in workflow order); the inspector shows the mapping between ports and labels, with formats and collection type. Parameter inputs (text, numbers, booleans) appear in the **Workflow parameters** section, with the default of the workflow; `{var:name}` is allowed. When the workflow changes and its inputs no longer match the ports, **Update the ports** realigns them and removes the connections to ports that no longer exist.
+
+**Check on the server** evaluates the workflow before the run, with an outcome among *Runnable*, *Runnable with differences* and *Not runnable*:
+
+- the tools of each step, also inside subworkflows, available on the server at the given version; for a missing version the most recent installed versions are listed (Galaxy runs the step with an installed version, so the outcome is *with differences*); a missing tool makes the workflow not runnable;
+- required inputs connected and required parameters with a value;
+- API key of the server;
+- pause steps, which require a manual action in Galaxy;
+- labelled outputs (without them all visible datasets of the history are downloaded).
+
+The tool list of the server is kept for one day; hidden tools (converters, internal tools) are looked up one by one. The same check is part of the pipeline **Check** and of `pipenode check`.
+
+### Execution on a server
+
+**Run on** selects the server among the configured ones (see *Export to Galaxy* for servers and API keys); the key is set with **API key…**. At each run:
+
+1. the workflow is imported into the account of the user, only once as long as the file does not change;
+2. a history is created (default name *PipeNode · workflow · date*, editable in **History**);
+3. the inputs are uploaded to the history: a data input as a dataset, with the format of the workflow when it is unique; a collection from a list of files, one per line (for example the output of an Input with the paths or of an `ls` Command), as a list or, for `list:paired`, as a list of pairs recognised by the `_1`/`_2` or `_R1`/`_R2` suffixes;
+4. the workflow is invoked and the node reports the invocation state and the jobs completed, running, queued, failed and paused;
+5. at the end the labelled outputs are downloaded to `{dir}/.pipenode/galaxy/<id>/outputs` (collections in subfolders per element) and the `out` output of the node contains the list of files.
+
+On error the message lists the failed jobs with tool, exit code and last lines of the standard error. Stopping the run also cancels the invocation on the server. *Retries after an error* and *Timeout* apply to the whole execution.
+
+### Local execution with Planemo
+
+With **Planemo (local)** the workflow runs with `planemo run`, which starts a temporary Galaxy on this machine and installs the tools from the ToolShed: no account is needed, but the first run takes time and disk space. The inputs are described in a `job.yml` file (collections as lists) and the outputs are downloaded to the node folder. Requirements: Planemo (`pip install planemo`) in the PATH or in `PNS_PLANEMO`.
+
+### Reports, history and RO-Crate
+
+At the end the inspector presents links to the invocation and the history on the server, the invocation report (Markdown), the jobs with tool, state, times and metrics and the RO-Crate of the invocation exported by Galaxy, when the server allows it, together with the run history of the node. In the full run the reports are copied to the history and included in the PipeNode RO-Crate, with the links to the server pages.
+
+### Export and command line
+
+In the exports the node becomes a bash step that runs `pipenode galaxy run` with the same inputs, parameters and server: `pipenode` must be available where the export runs.
+
+```
+pipenode galaxy fetch https://usegalaxy.eu/published/workflow?id=…   # downloads the workflow
+pipenode galaxy inspect rnaseq-pe.ga                                 # inputs, steps, outputs
+pipenode galaxy check rnaseq-pe.ga --server usegalaxy.it             # check on the server
+pipenode galaxy node rnaseq-pe.ga                                    # YAML node to add
+pipenode galaxy run rnaseq-pe.ga --input 'GTF file of annotation=genes.gtf' \
+    --input 'Collection paired FASTQ files=reads.txt' --param 'Strandedness=reverse' -o results
+pipenode galaxy history analysis.pipe.yaml gx_rnaseq
+```
+
 ## Reproducibility: environments, versions and provenance
 
 A pipeline is reproducible when whoever runs it again, elsewhere and months later, uses the same programs in the same versions and can show where the results come from. PipeNode Studio does this with three tools: a conda environment per node with its lockfile, container images pinned by digest, and the export of a run as RO-Crate or W3C PROV.
@@ -600,6 +655,7 @@ From the command line:
 ```
 pipenode export file.pipe.yaml --format galaxy [--galaxy-url URL] [--wrappers] [--offline] [--push] [-o folder]
 pipenode galaxy servers | add URL [name] | remove URL | key URL | tools URL
+                  | inspect wf.ga | check wf.ga | fetch URL | node wf.ga | run wf.ga | history file node-id
 ```
 
 `--offline` uses the list of usegalaxy.it tools without contacting the server; the API key can also be given in `PNS_GALAXY_KEY`.
@@ -770,7 +826,7 @@ edges:
 
 ### Format versions
 
-`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8), format 5 by Run as, in nodes or settings (versions after 2026.12.9), format 6 by the line-by-line merge (versions after 2026.12.10), format 7 by the nf-core node, by job arrays and by the `max_memory`, `max_queued` and `submit_rate` settings (versions after 2026.12.12). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
+`pipenode:` is the format version. PipeNode Studio saves every file with the lowest version that describes its content: a pipeline that does not use the features of format 2 (typed parameters, modules and versions, conda environments, memory limit, cluster) stays at format 1 and also opens with PipeNode Studio 2026.12.4 and earlier; one that uses them declares format 2. Format 3 is required by Repeat nodes and by retries after an error (versions after 2026.12.6), format 4 by *For each* over samplesheets or groups, by items per job and by the Nextflow engine (versions after 2026.12.8), format 5 by Run as, in nodes or settings (versions after 2026.12.9), format 6 by the line-by-line merge (versions after 2026.12.10), format 7 by the nf-core node, by job arrays and by the `max_memory`, `max_queued` and `submit_rate` settings (versions after 2026.12.12), format 8 by the Galaxy node (versions after 2026.12.13). An older version of the program refuses a newer format with a message instead of ignoring its fields. Files of an earlier format are upgraded automatically when opened.
 
 `pipenode check` (and **Check** in the interface) reports the fields PipeNode Studio does not know, with their line number: usually typos (`condaa`, `tipe`), which would otherwise be ignored and lost at the first save.
 
@@ -815,7 +871,7 @@ vars:
 | Field | Meaning |
 | --- | --- |
 | `id` | unique identifier, used in edges and by `--until` |
-| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `nfcore`, `output` |
+| `type` | `input`, `command`, `script`, `condition`, `merge`, `logic`, `foreach`, `repeat`, `subpipeline`, `nfcore`, `galaxy`, `output` |
 | `label` | label shown on the canvas |
 | `pos` | `[x, y]` position on the canvas |
 | `flags` | `effects`, `nondeterministic`, `full_input` |
@@ -841,6 +897,7 @@ vars:
 | `repeat` | `body` (`command`, `script`, `pipeline`) and the fields of the body, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` and `test_args` (command test), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (constant inputs) |
 | `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
 | `nfcore` | `nf_pipeline` (`nf-core/<name>`, `owner/repo`, URL or folder), `nf_revision`, `nf_profile`, `nf_params` (`name: value`), `nf_offline`, `args` (`nextflow run` options), `cpus`, `mem_limit`, `env` |
+| `galaxy` | `gx_workflow` (`.ga` or `.gxwf.yml` file), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` for local execution), `gx_inputs` (labels of the data inputs, in port order), `gx_params` (`label: value`), `gx_history` |
 | `output` | `path` |
 
 For long arguments or arguments with quotes the YAML list form is preferable (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.
@@ -854,6 +911,7 @@ An edge is a `[node.port, node.port]` pair, from the output to the input. The po
 | Input | none | `out` |
 | Command, Script, For each, Sub-pipeline | `in`, `in2`… (according to `inputs`) | `out`, `err` |
 | nf-core | `in` (samplesheet, optional) | `out` (list of the result files), `err` (Nextflow log) |
+| Galaxy | `in`, `in2`… (according to `gx_inputs`) | `out` (list of the output files), `err` |
 | Condition | `in` | `true`, `false` |
 | Merge, Logic gate | `in1`, `in2`… | `out` |
 | Output | `in` | none |

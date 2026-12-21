@@ -270,7 +270,10 @@ func FetchGalaxyTools(ctx context.Context, u string, refresh bool) (*GalaxyToolI
 	}
 	var tools []GalaxyTool
 	if err := galaxyRequest(ctx, "GET", u+"/api/tools?in_panel=false", GalaxyKey(u), nil, &tools); err != nil {
-		return nil, err
+		// l'elenco dei tool è pubblico: con una chiave rifiutata si riprova senza
+		if GalaxyKey(u) == "" || galaxyRequest(ctx, "GET", u+"/api/tools?in_panel=false", "", nil, &tools) != nil {
+			return nil, err
+		}
 	}
 	if len(tools) == 0 {
 		return nil, errors.New(i18n.T("galaxy.err.no_tools", u))

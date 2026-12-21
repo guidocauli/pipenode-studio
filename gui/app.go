@@ -481,7 +481,7 @@ func (a *App) afterGraphChange() {
 
 func (a *App) newID(typ string) string {
 	pre := map[string]string{"input": "in", "command": "cmd", "script": "scr", "condition": "cond",
-		"merge": "merge", "logic": "gate", "output": "out", "foreach": "each", "subpipeline": "sub", "repeat": "rep", "nfcore": "nf"}[typ]
+		"merge": "merge", "logic": "gate", "output": "out", "foreach": "each", "subpipeline": "sub", "repeat": "rep", "nfcore": "nf", "galaxy": "gx"}[typ]
 	for i := 1; ; i++ {
 		id := fmt.Sprintf("%s%d", pre, i)
 		if a.p.NodeByID(id) == nil {
