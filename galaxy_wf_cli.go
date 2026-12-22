@@ -102,7 +102,9 @@ func cmdGalaxyWorkflow(sub string, args []string) error {
 				opt = " " + i18n.T("cli.gx.optional")
 			}
 			formats := strings.Join(in.Formats, ",")
-			if formats == "" && len(in.Inferred) > 0 {
+			if formats == "" && len(in.Described) > 0 {
+				formats = strings.Join(in.Described, ",") + " " + i18n.T("cli.gx.described")
+			} else if formats == "" && len(in.Inferred) > 0 {
 				formats = strings.Join(in.Inferred, ",") + " " + i18n.T("cli.gx.inferred")
 			}
 			if in.Kind == engine.GxInParameter {

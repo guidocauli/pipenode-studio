@@ -2401,7 +2401,7 @@ function gxDataBox(n) {
     for (const st of r.states || []) {
       const i = (n.gx_inputs || []).indexOf(st.label);
       const coll = st.kind === 'collection';
-      const lines = [t('gui.gxd.expected').replace('%s', coll ? st.collection_type + (st.expected ? ' · ' + st.expected.join(', ') : '') : (st.expected ? st.expected.join(', ') + (st.inferred ? ' ' + t('cli.gx.inferred') : '') : t('gui.gxd.any')))];
+      const lines = [t('gui.gxd.expected').replace('%s', coll ? st.collection_type + (st.expected ? ' · ' + st.expected.join(', ') + (st.expected_from === 'described' ? ' ' + t('cli.gx.described') : st.inferred ? ' ' + t('cli.gx.inferred') : '') : '') : (st.expected ? st.expected.join(', ') + (st.expected_from === 'described' ? ' ' + t('cli.gx.described') : st.inferred ? ' ' + t('cli.gx.inferred') : '') : t('gui.gxd.any')))];
       if (coll) lines.push(t({ list: 'gui.gxd.coll_list', 'list:paired': 'gui.gxd.coll_list_paired', paired: 'gui.gxd.coll_paired' }[st.collection_type] || 'gui.gxd.coll_other'));
       if (st.exts && st.exts.length <= 12) lines.push(t('gui.gxd.exts').replace('%s', st.exts.join(' ')));
       const from = st.from ? t('gui.gxd.from_node').replace('%s', (nodeById(st.from) || {}).label || st.from) : '';

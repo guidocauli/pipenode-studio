@@ -2031,5 +2031,6 @@
  "cli.flag.gx_test": "usa ingressi e parametri del caso di test N del file -tests.yml accanto al workflow",
  "cli.err.gx_no_tests": "nessun file dei test (-tests.yml) accanto al workflow",
  "cli.err.gx_test_n": "caso di test %d inesistente (il file ne contiene %d)",
- "cli.err.gx_glob_one": "%s: per un ingresso dati il glob deve corrispondere a un solo file (trovati %d)"
+ "cli.err.gx_glob_one": "%s: per un ingresso dati il glob deve corrispondere a un solo file (trovati %d)",
+ "cli.gx.described": "(dalla descrizione)"
 }

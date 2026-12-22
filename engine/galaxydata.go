@@ -656,6 +656,8 @@ type GxInputState struct {
 	CollType string   `json:"collection_type,omitempty"`
 	Expected []string `json:"expected,omitempty"`
 	Inferred bool     `json:"inferred,omitempty"`
+	// ExpectedFrom: declared, described (dalla descrizione), inferred.
+	ExpectedFrom string `json:"expected_from,omitempty"`
 	Exts     []string `json:"exts,omitempty"`
 	Optional bool     `json:"optional,omitempty"`
 	From     string   `json:"from,omitempty"` // nodo collegato
@@ -680,7 +682,7 @@ func GxDataStatus(p *Pipeline, n *Node, w *GxWorkflow) []GxInputState {
 			continue
 		}
 		st := GxInputState{Label: label, Port: GxPort(i), Kind: in.Kind, CollType: in.CollectionType,
-			Expected: in.Expected(), Inferred: len(in.Formats) == 0 && len(in.Inferred) > 0,
+			Expected: in.Expected(), Inferred: in.ExpectedFrom() == "inferred", ExpectedFrom: in.ExpectedFrom(),
 			Exts: GalaxyExtsFor(in.Expected()), Optional: in.Optional, Format: n.GxFormats[label], Sources: src[label]}
 		u := up[label]
 		switch {

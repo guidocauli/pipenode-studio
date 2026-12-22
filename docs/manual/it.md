@@ -477,7 +477,7 @@ L'elenco dei tool del server viene conservato per un giorno; i tool nascosti (co
 
 Molti workflow richiedono dati da analizzare: letture grezze FASTQ, una tabella, un genoma di riferimento. La sezione **Dati del workflow** dell'ispettore riporta per ogni ingresso dati:
 
-- il **tipo atteso**: quello dichiarato dal workflow oppure, se il workflow non lo dichiara, quello dedotto dai tool che ricevono l'ingresso (indicato come *dedotto*), con le estensioni compatibili; per le collezioni il tipo di collezione e la sua organizzazione (lista, coppie forward/reverse);
+- il **tipo atteso**: quello dichiarato dal workflow; se il workflow non lo dichiara, i tipi citati nella descrizione dell'ingresso (per esempio *paired-end raw reads in fastqsanger or fastqsanger.gz format*, indicati come *dalla descrizione*) oppure, in mancanza, quelli dedotti dai tool che ricevono l'ingresso (indicati come *dedotto*); con le estensioni compatibili; per le collezioni il tipo di collezione e la sua organizzazione (lista, coppie forward/reverse);
 - la **descrizione** dell'ingresso scritta dall'autore del workflow;
 - la **sorgente**: il nodo collegato e il file, l'elenco di file o l'URL che fornisce, con l'esito del confronto tra il tipo del file e quello atteso. Un file incompatibile (un FASTA dove serve un FASTQ) è segnalato come errore; un CSV atteso come tabulare viene convertito in testo separato da tabulazioni al caricamento.
 

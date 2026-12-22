@@ -481,7 +481,7 @@ The tool list of the server is kept for one day; hidden tools (converters, inter
 
 Many workflows need data to analyse: raw FASTQ reads, a table, a reference genome. The **Workflow data** section of the inspector shows for each data input:
 
-- the **expected type**: the one declared by the workflow or, when the workflow does not declare it, the one inferred from the tools receiving the input (marked as *inferred*), with the compatible extensions; for collections the collection type and its layout (list, forward/reverse pairs);
+- the **expected type**: the one declared by the workflow; when the workflow does not declare it, the types mentioned in the input description (for example *paired-end raw reads in fastqsanger or fastqsanger.gz format*, marked as *from the description*) or, failing that, those inferred from the tools receiving the input (marked as *inferred*); with the compatible extensions; for collections the collection type and its layout (list, forward/reverse pairs);
 - the **description** of the input written by the workflow author;
 - the **source**: the connected node and the file, list of files or URL it provides, with the result of comparing the file type with the expected one. An incompatible file (a FASTA where a FASTQ is needed) is reported as an error; a CSV expected as tabular is converted to tab-separated text on upload.
 

@@ -186,3 +186,27 @@ func TestGxSources(t *testing.T) {
 		t.Errorf("fasta per tabular: %+v", iss)
 	}
 }
+
+func TestGxTypesInText(t *testing.T) {
+	for text, want := range map[string]string{
+		"paired-end raw reads in `fastqsanger` or `fastqsanger.gz` format": "fastqsanger,fastqsanger.gz",
+		"Illumina fastqsanger(.gz) files":                                   "fastqsanger,fastqsanger.gz",
+		"A BAM file and a GTF annotation":                                   "bam,gtf",
+		"Matrix with features as rows":                                      "",
+		"see reads.fastqsanger.gz or my_bed_file":                           "",
+		"Reference genome (fasta)":                                          "fasta",
+	} {
+		if got := strings.Join(gxTypesInText(text), ","); got != want {
+			t.Errorf("%q: %q, atteso %q", text, got, want)
+		}
+	}
+	w, err := ParseGalaxyWorkflow([]byte(`{"a_galaxy_workflow":"true","name":"t","steps":{
+"0":{"id":0,"type":"data_collection_input","label":"reads","annotation":"paired-end raw reads in fastqsanger or fastqsanger.gz format, Q &gt;= 20","tool_state":"{\"collection_type\":\"list:paired\"}","inputs":[{"name":"reads"}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := w.Input("reads")
+	if strings.Join(in.Expected(), ",") != "fastqsanger,fastqsanger.gz" || in.ExpectedFrom() != "described" || !strings.Contains(in.Annotation, ">= 20") {
+		t.Errorf("ingresso: %+v", in)
+	}
+}

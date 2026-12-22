@@ -6,6 +6,9 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Galaxy**: when a workflow input does not declare its datatype, the types mentioned in its description (e.g. "paired-end raw reads in fastqsanger or fastqsanger.gz format", also "fastqsanger(.gz)") are used as expected types, marked "from the description"; HTML entities in descriptions are decoded.
+
 ## [2026.12.15] — 2026-12-22
 
 ### Added

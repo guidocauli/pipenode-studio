@@ -2031,5 +2031,6 @@
  "cli.flag.gx_test": "use the inputs and parameters of test case N of the -tests.yml file next to the workflow",
  "cli.err.gx_no_tests": "no tests file (-tests.yml) next to the workflow",
  "cli.err.gx_test_n": "test case %d not found (the file contains %d)",
- "cli.err.gx_glob_one": "%s: for a data input the glob must match exactly one file (%d found)"
+ "cli.err.gx_glob_one": "%s: for a data input the glob must match exactly one file (%d found)",
+ "cli.gx.described": "(from the description)"
 }

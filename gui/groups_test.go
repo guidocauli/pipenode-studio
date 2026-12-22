@@ -21,6 +21,9 @@ func groupApp(t *testing.T) *App {
 	a := newApp(fyne.CurrentApp(), "test")
 	t.Cleanup(a.shutdown)
 	a.win.Resize(fyne.NewSize(1480, 900))
+	// niente esecuzioni automatiche: le anteprime che arrivano in parallelo
+	// cambierebbero l'altezza dei nodi (e delle cornici) durante il test
+	a.live.SetChecked(false)
 	a.p.Nodes = []*engine.Node{
 		{ID: "in1", Type: engine.TypeInput, Source: "text", Text: "b\na\n", Pos: [2]float64{0, 100}},
 		{ID: "c1", Type: engine.TypeCommand, Program: "sort", Pos: [2]float64{300, 100}},
@@ -28,6 +31,9 @@ func groupApp(t *testing.T) *App {
 		{ID: "out1", Type: engine.TypeOutput, Path: "x.txt", Pos: [2]float64{900, 100}},
 	}
 	a.p.Edges = []engine.Edge{{From: "in1.out", To: "c1.in"}, {From: "c1.out", To: "c2.in"}, {From: "c2.out", To: "out1.in"}}
+	// l'adattamento ritardato della vista (load) deve finire prima di
+	// fissare la vista del test
+	a.bg.Wait()
 	a.graph.offX, a.graph.offY, a.graph.k = 0, 0, 1
 	a.recordUndo()
 	return a

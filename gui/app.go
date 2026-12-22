@@ -376,7 +376,7 @@ func (a *App) load(p *engine.Pipeline, path string) {
 	a.renderInspector()
 	a.pv.update()
 	a.graph.Refresh()
-	if syncUI {
+	if syncUI || testing.Testing() {
 		a.graph.fit() // nei test subito: un aggiornamento ritardato correrebbe in parallelo al test
 		return
 	}

@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/test"
 
 	"github.com/guidocauli/pipenode-studio/engine"
+	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
 const gxTestWorkflow = `{"a_galaxy_workflow": "true", "name": "QC", "steps": {
@@ -159,5 +160,21 @@ func TestGalaxyData(t *testing.T) {
 	a.renderInspector()
 	if engine.GxParamProblem(*w.Input("minq"), "x") == "" {
 		t.Error("parametro intero non controllato")
+	}
+}
+
+func TestGalaxyDescribedTypes(t *testing.T) {
+	w, err := engine.ParseGalaxyWorkflow([]byte(`{"a_galaxy_workflow":"true","name":"t","steps":{
+"0":{"id":0,"type":"data_collection_input","label":"reads","annotation":"paired-end raw reads in fastqsanger or fastqsanger.gz format","tool_state":"{\"collection_type\":\"list:paired\"}","inputs":[{"name":"reads"}]}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := *w.Input("reads")
+	if s := gxExpected(in); !strings.Contains(s, "fastqsanger, fastqsanger.gz") || !strings.Contains(s, i18n.T("cli.gx.described")) {
+		t.Errorf("atteso: %s", s)
+	}
+	f := gxFilters(in)
+	if len(f) != 2 || !f[0].match("S1_R1.fq.gz") || f[0].match("ref.fa") {
+		t.Errorf("filtri: %+v", f)
 	}
 }

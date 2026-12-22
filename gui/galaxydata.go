@@ -26,7 +26,7 @@ func gxExpected(in engine.GxInput) string {
 	if in.Kind == engine.GxInCollection {
 		s := in.CollectionType
 		if f := in.Expected(); len(f) > 0 {
-			s += " · " + strings.Join(f, ", ")
+			s += " · " + strings.Join(f, ", ") + gxFromNote(in)
 		}
 		return s
 	}
@@ -35,10 +35,19 @@ func gxExpected(in engine.GxInput) string {
 		return i18n.T("gui.gxd.any")
 	}
 	s := strings.Join(f, ", ")
-	if len(in.Formats) == 0 {
-		s += " " + i18n.T("cli.gx.inferred")
+	return s + gxFromNote(in)
+}
+
+// gxFromNote: " (dalla descrizione)" o " (dedotto)" se i tipi non sono
+// dichiarati dal workflow.
+func gxFromNote(in engine.GxInput) string {
+	switch in.ExpectedFrom() {
+	case "described":
+		return " " + i18n.T("cli.gx.described")
+	case "inferred":
+		return " " + i18n.T("cli.gx.inferred")
 	}
-	return s
+	return ""
 }
 
 // gxFilters: filtri del selettore per i tipi attesi, poi tutti i file.

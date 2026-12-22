@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/url"
 	"os"
 	"os/exec"
@@ -46,6 +47,9 @@ type GxInput struct {
 	// Inferred: tipi dedotti dai passi che usano l'ingresso (__input_ext),
 	// quando il workflow non li dichiara.
 	Inferred []string `json:"inferred,omitempty"`
+	// Described: tipi citati nella descrizione dell'ingresso ("reads in
+	// fastqsanger or fastqsanger.gz format"), quando non sono dichiarati.
+	Described []string `json:"described,omitempty"`
 	// Min, Max: limiti di un parametro numerico (validatore in_range).
 	Min *float64 `json:"min,omitempty"`
 	Max *float64 `json:"max,omitempty"`
@@ -53,12 +57,90 @@ type GxInput struct {
 	Options []string `json:"options,omitempty"`
 }
 
-// Expected: i tipi attesi per un ingresso dati (dichiarati, o dedotti).
+// Expected: i tipi attesi per un ingresso dati: dichiarati, altrimenti
+// citati nella descrizione, altrimenti dedotti dai tool.
 func (in *GxInput) Expected() []string {
 	if len(in.Formats) > 0 {
 		return in.Formats
 	}
+	if len(in.Described) > 0 {
+		return in.Described
+	}
 	return in.Inferred
+}
+
+// ExpectedFrom: da dove vengono i tipi attesi (declared, described,
+// inferred; "" se nessuno).
+func (in *GxInput) ExpectedFrom() string {
+	switch {
+	case len(in.Formats) > 0:
+		return "declared"
+	case len(in.Described) > 0:
+		return "described"
+	case len(in.Inferred) > 0:
+		return "inferred"
+	}
+	return ""
+}
+
+// gxProseTypes: tipi di dato riconosciuti nel testo libero; i nomi più lunghi
+// prima, così fastqsanger.gz non diventa fastqsanger.
+var gxProseTypes = func() []string {
+	skip := map[string]bool{"txt": true, "zip": true, "tar": true, "html": true, "png": true, "pdf": true, "h5": true, "json": true, "yaml": true}
+	var out []string
+	for _, d := range GxDatatypes {
+		if !skip[d.Name] {
+			out = append(out, d.Name)
+		}
+	}
+	out = append(out, "fastq", "fastq.gz", "fastqillumina", "fastqsolexa", "fastqcssanger", "qname_sorted.bam", "unsorted.bam", "gff", "interval", "maf", "wig", "biom1", "mzxml", "fasta.bz2")
+	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}()
+
+// gxTypesInText trova i tipi di dato citati in una descrizione: nomi interi
+// (non parti di parole o di percorsi) e la forma "fastqsanger(.gz)".
+func gxTypesInText(text string) []string {
+	low := strings.ToLower(text)
+	var found []string
+	taken := make([]bool, len(low))
+	isWord := func(b byte) bool {
+		return b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '_'
+	}
+	for _, name := range gxProseTypes {
+		for off := 0; ; {
+			i := strings.Index(low[off:], name)
+			if i < 0 {
+				break
+			}
+			i += off
+			j := i + len(name)
+			off = j
+			if i > 0 && (isWord(low[i-1]) || low[i-1] == '.' || low[i-1] == '/') || taken[i] {
+				continue
+			}
+			if j < len(low) && (isWord(low[j]) || low[j] == '.' && j+1 < len(low) && isWord(low[j+1])) {
+				if !strings.HasPrefix(low[j:], "(.gz)") {
+					continue
+				}
+			}
+			for k := i; k < j; k++ {
+				taken[k] = true
+			}
+			if !contains(found, name) {
+				found = append(found, name)
+			}
+			if strings.HasPrefix(low[j:], "(.gz)") && !contains(found, name+".gz") {
+				found = append(found, name+".gz")
+			}
+		}
+	}
+	// nell'ordine in cui compaiono nel testo
+	sort.SliceStable(found, func(a, b int) bool {
+		return strings.Index(low, strings.TrimSuffix(found[a], ".gz")) < strings.Index(low, strings.TrimSuffix(found[b], ".gz")) ||
+			strings.Index(low, strings.TrimSuffix(found[a], ".gz")) == strings.Index(low, strings.TrimSuffix(found[b], ".gz")) && len(found[a]) < len(found[b])
+	})
+	return found
 }
 
 // GxStep è un passo con un tool (anche dentro un sottoworkflow).
@@ -152,9 +234,11 @@ func ParseGalaxyWorkflow(b []byte) (*GxWorkflow, error) {
 func (w *GxWorkflow) finish() error {
 	for i := range w.Inputs {
 		in := &w.Inputs[i]
+		in.Annotation = html.UnescapeString(in.Annotation)
 		if in.Kind == GxInParameter || len(in.Formats) > 0 {
 			continue
 		}
+		in.Described = gxTypesInText(in.Annotation)
 		for _, u := range w.uses {
 			if u.Step == in.Index && !contains(in.Inferred, u.Ext) {
 				in.Inferred = append(in.Inferred, u.Ext)
