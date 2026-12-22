@@ -101,26 +101,21 @@ func (a *App) exportDialogFormat(key string) {
 			a.saveStepsTo(cur)
 			return
 		}
-		d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-			if err != nil || w == nil {
-				return
-			}
-			path := w.URI().Path()
-			w.Write([]byte(text.Text))
-			w.Close()
-			if cur.ext == ".sh" || cur.ext == ".py" {
-				os.Chmod(path, 0o755)
-			}
-			a.setStatus(i18n.T("gui.status.export_saved") + path)
-		}, a.win)
 		name := "pipeline"
 		if a.p.Name != "" {
 			name = slug(a.p.Name)
 		}
-		d.SetFileName(name + cur.ext)
-		setDialogDir(d, a.dialogDir())
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		a.pickFile(pickOpts{Title: i18n.T("common.save"), Mode: pickSave, Name: name + cur.ext, Dir: a.dialogDir(), OnPick: func(paths []string) {
+			path := paths[0]
+			if err := os.WriteFile(path, []byte(text.Text), 0o644); err != nil {
+				dialog.ShowError(err, a.win)
+				return
+			}
+			if cur.ext == ".sh" || cur.ext == ".py" {
+				os.Chmod(path, 0o755)
+			}
+			a.setStatus(i18n.T("gui.status.export_saved") + path)
+		}})
 	})
 	saveBtn.Importance = widget.HighImportance
 	top := container.NewVBox(container.NewBorder(nil, nil, widget.NewLabel(i18n.T("gui.export.format")), container.NewHBox(copyBtn, saveBtn), sel), gx.box)

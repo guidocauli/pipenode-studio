@@ -86,23 +86,15 @@ func (a *App) compareDialog() {
 		}
 	}
 	srcs = append(srcs, source{i18n.T("gui.diff.other_file"), func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			path := r.URI().Path()
-			r.Close()
+		a.pickFile(pickOpts{Title: i18n.T("common.open"), Mode: pickOpen, Filters: yamlFilters(), Dir: a.dialogDir(), OnPick: func(paths []string) {
+			path := paths[0]
 			old, err := engine.Load(path)
 			if err != nil {
 				dialog.ShowError(err, a.win)
 				return
 			}
 			a.showDiff(old, filepath.Base(path))
-		}, a.win)
-		d.SetFilter(yamlFilter())
-		setDialogDir(d, a.dialogDir())
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		}})
 	}})
 	var dlg dialog.Dialog
 	box := container.NewVBox(help(i18n.T("gui.diff.intro")))

@@ -99,7 +99,20 @@ func cmdGalaxyWorkflow(sub string, args []string) error {
 			if in.Optional {
 				opt = " " + i18n.T("cli.gx.optional")
 			}
-			fmt.Printf("  %-28s %-26s %s%s\n", in.Label, typ, strings.Join(in.Formats, ","), opt)
+			formats := strings.Join(in.Formats, ",")
+			if formats == "" && len(in.Inferred) > 0 {
+				formats = strings.Join(in.Inferred, ",") + " " + i18n.T("cli.gx.inferred")
+			}
+			if in.Kind == engine.GxInParameter {
+				formats = in.Default
+				if r := engine.GxRange(in); r != "" {
+					formats = strings.TrimSpace(formats + " " + r)
+				}
+			}
+			fmt.Printf("  %-28s %-26s %s%s\n", in.Label, typ, formats, opt)
+			if in.Annotation != "" {
+				fmt.Printf("  %-28s %s\n", "", in.Annotation)
+			}
 		}
 		fmt.Println(i18n.T("cli.gx.steps", len(w.Steps)))
 		for _, s := range w.Steps {

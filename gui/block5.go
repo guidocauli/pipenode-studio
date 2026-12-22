@@ -66,9 +66,9 @@ func (a *App) recordRun(p *engine.Pipeline, start time.Time, outs map[string]*en
 	}, func() {
 		switch {
 		case rerr != nil:
-			a.setStatus(a.status.Text + i18n.T("gui.status.history_failed") + rerr.Error())
+			a.appendStatus(i18n.T("gui.status.history_failed") + rerr.Error())
 		case rec != nil:
-			a.setStatus(a.status.Text + i18n.T("gui.status.history_id") + rec.ID)
+			a.appendStatus(i18n.T("gui.status.history_id") + rec.ID)
 		}
 	})
 }
@@ -251,22 +251,14 @@ func (a *App) historyDialog() {
 		a.showProfile(i18n.T("gui.profile.title")+" — "+cur.ID, cur.Profile(), false)
 	})
 	saveRun := func(name string, write func(path string) error) {
-		d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-			if err != nil || w == nil {
-				return
-			}
-			path := w.URI().Path()
-			w.Close()
+		a.pickFile(pickOpts{Title: i18n.T("common.save"), Mode: pickSave, Name: name, Dir: a.dialogDir(), OnPick: func(paths []string) {
+			path := paths[0]
 			if err := write(path); err != nil {
 				dialog.ShowError(err, a.win)
 				return
 			}
 			a.setStatus(i18n.T("gui.status.export_saved") + path)
-		}, a.win)
-		d.SetFileName(name)
-		setDialogDir(d, a.dialogDir())
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		}})
 	}
 	crate := tipButton("RO-Crate", i18n.T("gui.tip.crate"), func() {
 		if cur == nil {

@@ -46,9 +46,10 @@ type selection struct {
 }
 
 type App struct {
-	bg      sync.WaitGroup // lavori in background (storico): i test li aspettano
-	runs    sync.WaitGroup // run in corso e loro aggiornamenti ritardati
-	Version string
+	statusMu sync.Mutex
+	bg       sync.WaitGroup // lavori in background (storico): i test li aspettano
+	runs     sync.WaitGroup // run in corso e loro aggiornamenti ritardati
+	Version  string
 
 	app fyne.App
 	win fyne.Window
@@ -410,7 +411,19 @@ func (a *App) updateTitle() {
 	a.win.SetTitle(name + " — PipeNode Studio")
 }
 
-func (a *App) setStatus(s string) { a.status.SetText(s) }
+func (a *App) setStatus(s string) {
+	a.statusMu.Lock()
+	defer a.statusMu.Unlock()
+	a.status.SetText(s)
+}
+
+// appendStatus aggiunge testo alla barra di stato (in modo atomico: nei test
+// fyne.Do esegue subito, anche da goroutine diverse).
+func (a *App) appendStatus(s string) {
+	a.statusMu.Lock()
+	defer a.statusMu.Unlock()
+	a.status.SetText(a.status.Text + s)
+}
 
 // shutdown ferma il run in corso e aspetta i lavori in background (test, chiusura).
 func (a *App) shutdown() {
@@ -896,18 +909,10 @@ func (a *App) openPath(path string) {
 
 func (a *App) openDialog() {
 	open := func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			path := r.URI().Path()
-			r.Close()
+		a.pickFile(pickOpts{Title: i18n.T("common.open"), Mode: pickOpen, Filters: yamlFilters(), Dir: a.dialogDir(), OnPick: func(paths []string) {
+			path := paths[0]
 			a.openPath(path)
-		}, a.win)
-		d.SetFilter(yamlFilter())
-		setDialogDir(d, a.dialogDir())
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		}})
 	}
 	if !a.dirty {
 		open()
@@ -932,19 +937,6 @@ func (a *App) save(as bool) {
 		a.saveTo(a.path)
 		return
 	}
-	d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-		defer a.dlgClosed("save")
-		if err != nil || w == nil {
-			return
-		}
-		path := w.URI().Path()
-		w.Close()
-		if !strings.HasSuffix(path, ".yaml") && !strings.HasSuffix(path, ".yml") {
-			os.Remove(path)
-			path += ".pipe.yaml"
-		}
-		a.saveTo(path)
-	}, a.win)
 	name := "pipeline.pipe.yaml"
 	switch {
 	case a.path != "":
@@ -955,10 +947,14 @@ func (a *App) save(as bool) {
 		name = slug(a.p.Name) + ".pipe.yaml"
 	}
 	defer a.dlgOpened("save")
-	d.SetFileName(name)
-	setDialogDir(d, a.dialogDir())
-	d.Resize(fyne.NewSize(820, 560))
-	d.Show()
+	a.pickFile(pickOpts{Title: i18n.T("common.save"), Mode: pickSave, Name: name, Dir: a.dialogDir(), OnClose: func() { a.dlgClosed("save") }, OnPick: func(paths []string) {
+		path := paths[0]
+		if !strings.HasSuffix(path, ".yaml") && !strings.HasSuffix(path, ".yml") {
+			os.Remove(path)
+			path += ".pipe.yaml"
+		}
+		a.saveTo(path)
+	}})
 }
 
 func (a *App) saveTo(path string) {

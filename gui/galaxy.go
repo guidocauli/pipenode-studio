@@ -196,15 +196,12 @@ func (g *galaxyPanel) save() {
 		return
 	}
 	ex := g.last
-	d := dialog.NewFolderOpen(func(lu fyne.ListableURI, err error) {
-		if err != nil || lu == nil {
-			return
-		}
+	g.a.pickFile(pickOpts{Title: i18n.T("gui.pick.choose_dir"), Mode: pickDir, Dir: g.a.dialogDir(), OnPick: func(paths []string) {
 		name := "pipeline"
 		if g.a.p.Name != "" {
 			name = slug(g.a.p.Name)
 		}
-		dir := filepath.Join(lu.Path(), name+"-galaxy")
+		dir := filepath.Join(paths[0], name+"-galaxy")
 		files, err := engine.WriteGalaxy(ex, dir)
 		if err != nil {
 			dialog.ShowError(err, g.a.win)
@@ -212,10 +209,7 @@ func (g *galaxyPanel) save() {
 		}
 		g.a.setStatus(i18n.T("gui.status.export_prefix") + "Galaxy" + i18n.T("gui.status.written_in") + dir)
 		dialog.ShowInformation(i18n.T("gui.toolbar.export"), i18n.T("gui.export.written")+strconv.Itoa(len(files))+i18n.T("gui.export.files_in")+dir+i18n.T("gui.galaxy.see_report"), g.a.win)
-	}, g.a.win)
-	setDialogDir(d, g.a.dialogDir())
-	d.Resize(fyne.NewSize(820, 560))
-	d.Show()
+	}})
 }
 
 // send importa il workflow nel server (chiede la chiave API se manca).

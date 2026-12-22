@@ -12,7 +12,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/guidocauli/pipenode-studio/engine"
@@ -138,16 +137,9 @@ func limitFields(n *engine.Node, changed func()) fyne.CanvasObject {
 func (a *App) pathField(val, placeholder string, onChange func(string)) fyne.CanvasObject {
 	pathE := entry(val, placeholder, true, onChange)
 	browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			pathE.SetText(r.URI().Path())
-			r.Close()
-		}, a.win)
-		setDialogDir(d, a.p.Dir)
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		a.pickFile(pickOpts{Title: i18n.T("common.open"), Mode: pickOpen, Dir: a.p.Dir, OnPick: func(paths []string) {
+			pathE.SetText(paths[0])
+		}})
 	})
 	return container.NewBorder(nil, nil, nil, browse, pathE)
 }

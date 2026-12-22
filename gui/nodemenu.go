@@ -250,21 +250,14 @@ func (a *App) exportResult(id, f string) {
 		dialog.ShowError(err, a.win)
 		return
 	}
-	d := dialog.NewFileSave(func(w fyne.URIWriteCloser, err error) {
-		if err != nil || w == nil {
-			return
-		}
-		path := w.URI().Path()
-		w.Close()
+	a.pickFile(pickOpts{Title: i18n.T("common.save"), Mode: pickSave, Name: slug(n.Name()) + "." + f, Dir: a.dialogDir(), OnPick: func(paths []string) {
+		path := paths[0]
 		if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
 			dialog.ShowError(err, a.win)
 			return
 		}
 		a.setStatus(fmt.Sprintf(i18n.T("gui.ctx.exported"), path))
-	}, a.win)
-	d.SetFileName(slug(n.Name()) + "." + f)
-	setDialogDir(d, a.dialogDir())
-	d.Show()
+	}})
 }
 
 // exportLabel è la voce di menu del formato f.

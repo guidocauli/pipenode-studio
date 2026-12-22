@@ -229,6 +229,9 @@ type Node struct {
 	GxInputs   []string          `yaml:"gx_inputs,omitempty,flow" json:"gx_inputs,omitempty"`
 	GxParams   map[string]string `yaml:"gx_params,omitempty" json:"gx_params,omitempty"`
 	GxHistory  string            `yaml:"gx_history,omitempty" json:"gx_history,omitempty"`
+	// gx_formats: tipo di dato Galaxy con cui caricare ciascun ingresso
+	// (etichetta -> datatype); senza, il tipo atteso o quello riconosciuto.
+	GxFormats map[string]string `yaml:"gx_formats,omitempty" json:"gx_formats,omitempty"`
 
 	// subpipeline (e foreach con Body = pipeline)
 	Pipeline   string            `yaml:"pipeline,omitempty" json:"pipeline,omitempty"`

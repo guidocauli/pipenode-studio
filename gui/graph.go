@@ -585,6 +585,9 @@ func (g *GraphView) TypedKey(ev *fyne.KeyEvent) {
 // ------------------------------------------------------------------ rendering
 
 type graphRenderer struct {
+	// mu serializza i ridisegni: con il driver di test fyne.Do esegue
+	// subito, anche da goroutine diverse.
+	mu   sync.Mutex
 	g    *GraphView
 	bg   *canvas.Rectangle
 	objs []fyne.CanvasObject
@@ -633,14 +636,18 @@ func (r *graphRenderer) pruneIcons() {
 
 func (r *graphRenderer) Layout(s fyne.Size) {
 	r.bg.Resize(s)
+	r.mu.Lock()
 	r.rebuild()
+	r.mu.Unlock()
 }
 
 func (r *graphRenderer) MinSize() fyne.Size           { return fyne.NewSize(200, 150) }
 func (r *graphRenderer) Objects() []fyne.CanvasObject { return r.objs }
 func (r *graphRenderer) Destroy()                     {}
 func (r *graphRenderer) Refresh() {
+	r.mu.Lock()
 	r.rebuild()
+	r.mu.Unlock()
 	canvas.Refresh(r.g)
 }
 

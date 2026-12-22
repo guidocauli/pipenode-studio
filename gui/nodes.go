@@ -6,11 +6,12 @@
 package gui
 
 import (
+	"net/url"
+	"path/filepath"
+
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/guidocauli/pipenode-studio/i18n"
-	"net/url"
-	"path/filepath"
 
 	"fmt"
 	"image/color"
@@ -21,8 +22,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/storage"
 
 	"github.com/guidocauli/pipenode-studio/engine"
 )
@@ -335,22 +334,12 @@ func credits(v string) fyne.CanvasObject {
 	return l
 }
 
-func yamlFilter() storage.FileFilter {
-	return storage.NewExtensionFileFilter([]string{".yaml", ".yml"})
+// yamlFilters: pipeline YAML, poi tutti i file.
+func yamlFilters() []pickFilter {
+	return []pickFilter{{Label: i18n.T("gui.pick.f_pipeline"), Exts: []string{".yaml", ".yml"}}, allFiles()}
 }
 
-type locSetter interface{ SetLocation(fyne.ListableURI) }
-
-func setDialogDir(d locSetter, dir string) {
-	if dir == "" {
-		return
-	}
-	if l, err := storage.ListerForURI(storage.NewFileURI(dir)); err == nil {
-		d.SetLocation(l)
-	}
-}
-
-var _ locSetter = (*dialog.FileDialog)(nil)
+func allFiles() pickFilter { return pickFilter{Label: i18n.T("gui.pick.f_all")} }
 
 // mergeModes sono le modalità dell'Unione.
 func mergeModes() []opt {

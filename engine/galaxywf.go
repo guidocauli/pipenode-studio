@@ -43,6 +43,22 @@ type GxInput struct {
 	Default        string   `json:"default,omitempty"`
 	Optional       bool     `json:"optional,omitempty"`
 	Annotation     string   `json:"annotation,omitempty"`
+	// Inferred: tipi dedotti dai passi che usano l'ingresso (__input_ext),
+	// quando il workflow non li dichiara.
+	Inferred []string `json:"inferred,omitempty"`
+	// Min, Max: limiti di un parametro numerico (validatore in_range).
+	Min *float64 `json:"min,omitempty"`
+	Max *float64 `json:"max,omitempty"`
+	// Options: valori ammessi di un parametro di testo (restrizioni).
+	Options []string `json:"options,omitempty"`
+}
+
+// Expected: i tipi attesi per un ingresso dati (dichiarati, o dedotti).
+func (in *GxInput) Expected() []string {
+	if len(in.Formats) > 0 {
+		return in.Formats
+	}
+	return in.Inferred
 }
 
 // GxStep è un passo con un tool (anche dentro un sottoworkflow).
@@ -64,6 +80,13 @@ type GxWorkflow struct {
 	Outputs    []string  `json:"outputs,omitempty"` // etichette delle uscite del workflow
 	Pauses     int       `json:"pauses,omitempty"`  // passi di pausa (richiedono un intervento)
 	Raw        []byte    `json:"-"`
+	uses       []gxUse
+}
+
+// gxUse: un passo legge l'uscita del passo Step come tipo Ext.
+type gxUse struct {
+	Step int
+	Ext  string
 }
 
 // DataInputs: etichette degli ingressi dati e collezioni, in ordine.
@@ -127,6 +150,17 @@ func ParseGalaxyWorkflow(b []byte) (*GxWorkflow, error) {
 }
 
 func (w *GxWorkflow) finish() error {
+	for i := range w.Inputs {
+		in := &w.Inputs[i]
+		if in.Kind == GxInParameter || len(in.Formats) > 0 {
+			continue
+		}
+		for _, u := range w.uses {
+			if u.Step == in.Index && !contains(in.Inferred, u.Ext) {
+				in.Inferred = append(in.Inferred, u.Ext)
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for i := range w.Inputs {
 		in := &w.Inputs[i]
@@ -224,6 +258,21 @@ func parseNativeGx(w *GxWorkflow, d map[string]any, sub string) {
 				in.CollectionType = str(state["collection_type"])
 				in.ParamType = str(state["parameter_type"])
 				in.Default = str(state["default"])
+				for _, v := range anyList(state["validators"]) {
+					if vm, _ := v.(map[string]any); vm != nil && str(vm["type"]) == "in_range" && vm["negate"] != true {
+						if f, ok := vm["min"].(float64); ok {
+							in.Min = &f
+						}
+						if f, ok := vm["max"].(float64); ok {
+							in.Max = &f
+						}
+					}
+				}
+				for _, r := range anyList(state["restrictions"]) {
+					if s := str(r); s != "" {
+						in.Options = append(in.Options, s)
+					}
+				}
 			}
 			switch typ {
 			case "data_input":
@@ -242,6 +291,21 @@ func parseNativeGx(w *GxWorkflow, d map[string]any, sub string) {
 			w.Inputs = append(w.Inputs, in)
 		case "tool":
 			w.Steps = append(w.Steps, GxStep{Index: k, Label: label, ToolID: str(st["tool_id"]), ToolVersion: str(st["tool_version"]), Sub: sub})
+			if sub == "" && state != nil {
+				ext := str(state["__input_ext"])
+				if ext != "" && ext != "input" && ext != "data" && ext != "auto" {
+					conns, _ := st["input_connections"].(map[string]any)
+					for _, c := range conns {
+						for _, cv := range append(anyList(c), c) {
+							if cm, _ := cv.(map[string]any); cm != nil {
+								if id, ok := cm["id"].(float64); ok {
+									w.uses = append(w.uses, gxUse{int(id), ext})
+								}
+							}
+						}
+					}
+				}
+			}
 		case "subworkflow":
 			if sw, _ := st["subworkflow"].(map[string]any); sw != nil {
 				name := str(sw["name"])
@@ -417,7 +481,58 @@ func FetchGalaxyWorkflow(ctx context.Context, u, dir string) (string, *GxWorkflo
 	if err := os.WriteFile(path, b, 0o644); err != nil {
 		return "", nil, err
 	}
+	fetchGxTests(ctx, GalaxyWorkflowURL(u), path)
 	return path, w, nil
+}
+
+// fetchGxTests scarica, se c'è, il file dei test accanto al workflow remoto
+// (<nome>-tests.yml, come nei repository IWC); i file indicati con path
+// diventano location assolute, perché non sono stati scaricati.
+func fetchGxTests(ctx context.Context, wfURL, wfPath string) {
+	pu, err := url.Parse(wfURL)
+	if err != nil || pu.RawQuery != "" {
+		return
+	}
+	base := strings.TrimSuffix(strings.TrimSuffix(wfURL, ".ga"), ".gxwf.yml")
+	if base == wfURL {
+		return
+	}
+	dirURL := wfURL[:strings.LastIndex(wfURL, "/")+1]
+	for _, suf := range []string{"-tests.yml", "-test.yml"} {
+		b, err := httpGet(ctx, base+suf, 8<<20)
+		if err != nil {
+			continue
+		}
+		var tests []any
+		if yaml.Unmarshal(b, &tests) != nil || len(tests) == 0 {
+			continue
+		}
+		var fix func(v any)
+		fix = func(v any) {
+			switch x := v.(type) {
+			case map[string]any:
+				if p := str(x["path"]); p != "" && x["location"] == nil && !filepath.IsAbs(p) {
+					x["location"] = dirURL + strings.TrimPrefix(filepath.ToSlash(p), "./")
+					delete(x, "path")
+				}
+				for _, e := range x {
+					fix(e)
+				}
+			case []any:
+				for _, e := range x {
+					fix(e)
+				}
+			}
+		}
+		fix(tests)
+		out, err := yaml.Marshal(tests)
+		if err != nil {
+			return
+		}
+		dest := strings.TrimSuffix(strings.TrimSuffix(wfPath, ".ga"), ".gxwf.yml") + "-tests.yml"
+		os.WriteFile(dest, out, 0o644)
+		return
+	}
 }
 
 // ---------------------------------------------------------------- verifica
@@ -512,6 +627,11 @@ func CheckGalaxyWorkflow(ctx context.Context, w *GxWorkflow, n *Node, server str
 	for _, in := range w.Inputs {
 		switch {
 		case in.Kind == GxInParameter:
+			if n != nil && n.GxParams[in.Label] != "" {
+				if msg := gxParamProblem(in, n.GxParams[in.Label]); msg != "" {
+					c.add(GxIssueErr, in.Label, msg)
+				}
+			}
 			if n != nil && n.GxParams[in.Label] == "" && in.Default == "" && !in.Optional {
 				// senza il contesto di un nodo (verifica del solo file) è un avviso
 				level := GxIssueWarn
@@ -672,4 +792,74 @@ func SyncGalaxyNode(n *Node, w *GxWorkflow) bool {
 		}
 	}
 	return !same
+}
+
+// gxParamProblem controlla il valore di un parametro: tipo, limiti e valori
+// ammessi ("" se va bene). I segnaposto ({var:x}) non si controllano.
+func gxParamProblem(in GxInput, v string) string {
+	if placeholderRe.MatchString(v) {
+		return ""
+	}
+	switch in.ParamType {
+	case "integer", "int", "float":
+		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil || (in.ParamType != "float" && f != float64(int64(f))) {
+			return i18n.T("eng.gx.param_type", v, in.ParamType)
+		}
+		if in.Min != nil && f < *in.Min || in.Max != nil && f > *in.Max {
+			return i18n.T("eng.gx.param_range", v, GxRange(in))
+		}
+	case "boolean":
+		if _, err := strconv.ParseBool(v); err != nil {
+			return i18n.T("eng.gx.param_type", v, in.ParamType)
+		}
+	}
+	if len(in.Options) > 0 && !contains(in.Options, v) {
+		return i18n.T("eng.gx.param_options", v, strings.Join(in.Options, ", "))
+	}
+	return ""
+}
+
+// GxRange descrive i limiti di un parametro ("≥ 1", "1–10").
+func GxRange(in GxInput) string {
+	f := func(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
+	switch {
+	case in.Min != nil && in.Max != nil:
+		return f(*in.Min) + "–" + f(*in.Max)
+	case in.Min != nil:
+		return "≥ " + f(*in.Min)
+	case in.Max != nil:
+		return "≤ " + f(*in.Max)
+	}
+	return ""
+}
+
+// GxInputProblems confronta le sorgenti note degli ingressi (file o URL;
+// per le collezioni gli elementi) con i tipi attesi.
+func GxInputProblems(w *GxWorkflow, n *Node, sources map[string][]string) []GxIssue {
+	var out []GxIssue
+	for _, in := range w.Inputs {
+		if in.Kind == GxInParameter {
+			continue
+		}
+		override := ""
+		if n != nil {
+			override = n.GxFormats[in.Label]
+		}
+		bad, conv := "", false
+		for _, src := range sources[in.Label] {
+			c := CheckGalaxyFormat(src, in.Expected(), override)
+			if !c.OK && bad == "" {
+				bad = c.Detected
+			}
+			conv = conv || c.Convert != GxConvNone
+		}
+		switch {
+		case bad != "":
+			out = append(out, GxIssue{Level: GxIssueErr, Step: in.Label, Msg: i18n.T("eng.gx.format_bad", bad, strings.Join(in.Expected(), ", "))})
+		case conv:
+			out = append(out, GxIssue{Level: GxIssueInfo, Step: in.Label, Msg: i18n.T("eng.gx.format_conv")})
+		}
+	}
+	return out
 }

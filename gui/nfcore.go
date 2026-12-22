@@ -96,12 +96,9 @@ func (a *App) nfImportDialog(cur *engine.Node, pick func(pipe, rev string)) {
 	repo := entry("", i18n.T("gui.nf.repo_ph"), true, nil)
 	repoRev := entry("", i18n.T("gui.nf.rev_ph"), true, nil)
 	browse := tipButton(i18n.T("common.browse"), i18n.T("gui.nf.browse_tip"), func() {
-		d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
-			if err == nil && u != nil {
-				repo.SetText(u.Path())
-			}
-		}, a.win)
-		d.Show()
+		a.pickFile(pickOpts{Title: i18n.T("gui.pick.choose_dir"), Mode: pickDir, OnPick: func(paths []string) {
+			repo.SetText(paths[0])
+		}})
 	})
 	repoTab := container.NewVBox(
 		field(i18n.T("gui.nf.repo"), container.NewBorder(nil, nil, nil, browse, repo), i18n.T("gui.nf.repo_help")),

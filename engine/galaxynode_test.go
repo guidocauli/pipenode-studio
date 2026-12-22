@@ -174,6 +174,23 @@ func newFakeGalaxy(t *testing.T) *fakeGalaxy {
 				http.Error(w, "length required", 411) // come il server WSGI di Galaxy
 				return
 			}
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+				var body struct {
+					Tool   string            `json:"tool_id"`
+					Hist   string            `json:"history_id"`
+					Inputs map[string]string `json:"inputs"`
+				}
+				json.NewDecoder(r.Body).Decode(&body)
+				u := body.Inputs["files_0|url_paste"]
+				if body.Tool != "upload1" || body.Hist == "" || !strings.HasPrefix(u, "https://") {
+					http.Error(w, "bad url upload", 400)
+					return
+				}
+				d := id("d")
+				g.datasets[d], g.names[d] = []byte(u), body.Inputs["files_0|NAME"]+"|"+body.Inputs["file_type"]
+				js(w, map[string]any{"outputs": []any{map[string]string{"id": d}}})
+				return
+			}
 			if err := r.ParseMultipartForm(32 << 20); err != nil {
 				http.Error(w, err.Error(), 400)
 				return
@@ -359,7 +376,7 @@ func TestGalaxyNodeRun(t *testing.T) {
 		names = append(names, v)
 	}
 	sort.Strings(names)
-	if strings.Join(names, " ") != "S1_R1.fastq.gz|auto S1_R2.fastq.gz|auto S2_1.fq|auto S2_2.fq|auto reference|fasta" {
+	if strings.Join(names, " ") != "S1_R1.fastq.gz|fastqsanger.gz S1_R2.fastq.gz|fastqsanger.gz S2_1.fq|fastqsanger S2_2.fq|fastqsanger reference|fasta" {
 		t.Errorf("caricamenti: %v", names)
 	}
 	var pairs []string
@@ -496,7 +513,7 @@ mkdir -p "$out" && echo done > "$out/counts.tabular"
 		t.Fatalf("%s %s", oc.Result.Status, oc.Result.Message)
 	}
 	job, _ := os.ReadFile(filepath.Join(GxLaunchDir(p, n.ID), "job.seen"))
-	for _, want := range []string{"min_len: 20", "class: Collection", "collection_type: list", "class: File", "filetype: fasta"} {
+	for _, want := range []string{"min_len: 20", "class: Collection", "collection_type: list:paired", "collection_type: paired", "identifier: S1", "identifier: forward", "filetype: fastqsanger.gz", "class: File", "filetype: fasta"} {
 		if !strings.Contains(string(job), want) {
 			t.Errorf("job.yml senza %q:\n%s", want, job)
 		}
@@ -536,5 +553,31 @@ func TestGalaxyNodeExportAndFormat(t *testing.T) {
 	p.Nodes[2].GxWorkflow = ""
 	if _, err := p.Validate(); err == nil {
 		t.Error("nodo senza workflow accettato")
+	}
+}
+
+// Riferimento da URL, letture da file e da URL nella stessa collezione.
+func TestGalaxyNodeRunURL(t *testing.T) {
+	galaxyEnv(t)
+	g := newFakeGalaxy(t)
+	p := galaxyPipe(t, g.srv.URL)
+	p.Nodes[0].Text = "https://example.org/ref/genome.fa?dl=1\n"
+	p.Nodes[1].Text = "S1\tdata/S1_R1.fastq.gz\tdata/S1_R2.fastq.gz\nW\thttps://example.org/W_1.fq.gz\thttps://example.org/W_2.fq.gz\n"
+	id := p.Nodes[2].ID
+	outs, err := Run(context.Background(), p, Options{Mode: ModeFull, RunEffects: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := outs[id].Result; r.Status != StOK {
+		t.Fatalf("%s: %s", r.Status, r.Message)
+	}
+	var names []string
+	for _, v := range g.names {
+		names = append(names, v)
+	}
+	sort.Strings(names)
+	want := "S1_R1.fastq.gz|fastqsanger.gz S1_R2.fastq.gz|fastqsanger.gz W_1.fq.gz|fastqsanger.gz W_2.fq.gz|fastqsanger.gz genome.fa|fasta"
+	if strings.Join(names, " ") != want {
+		t.Errorf("caricamenti: %v", names)
 	}
 }

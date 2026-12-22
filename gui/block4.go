@@ -107,10 +107,7 @@ func stepsFormat(key, label string) exportFormat {
 }
 
 func (a *App) saveStepsTo(f exportFormat) {
-	d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
-		if err != nil || u == nil {
-			return
-		}
+	a.pickFile(pickOpts{Title: i18n.T("gui.pick.choose_dir"), Mode: pickDir, Dir: a.dialogDir(), OnPick: func(paths []string) {
 		files, err := engine.ExportFiles(clone(a.p), a.Version, f.key)
 		if err != nil {
 			dialog.ShowError(err, a.win)
@@ -120,17 +117,14 @@ func (a *App) saveStepsTo(f exportFormat) {
 		if a.p.Name != "" {
 			name = slug(a.p.Name)
 		}
-		dir := filepath.Join(u.Path(), name+"-"+f.key)
+		dir := filepath.Join(paths[0], name+"-"+f.key)
 		if err := engine.WriteSteps(files, dir); err != nil {
 			dialog.ShowError(err, a.win)
 			return
 		}
 		a.setStatus(i18n.T("gui.status.export_prefix") + f.label + i18n.T("gui.status.written_in") + dir)
 		dialog.ShowInformation(i18n.T("gui.toolbar.export"), i18n.T("gui.export.written")+strconv.Itoa(len(files))+i18n.T("gui.export.files_in")+dir+i18n.T("gui.export.see_readme"), a.win)
-	}, a.win)
-	setDialogDir(d, a.dialogDir())
-	d.Resize(fyne.NewSize(820, 560))
-	d.Show()
+	}})
 }
 
 // ------------------------------------------------------------------ pianificazione

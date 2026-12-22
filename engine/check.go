@@ -80,6 +80,7 @@ func checkAt(p *Pipeline, depth int) []string {
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			c := CheckGalaxyWorkflow(ctx, w, n, r.subst(n.GxServer, nil), connected)
 			cancel()
+			c.Issues = append(c.Issues, GxInputProblems(w, n, GxSources(r.p, n, w))...)
 			for _, is := range c.Issues {
 				if is.Level == GxIssueErr {
 					if is.Step != "" {

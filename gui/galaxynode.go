@@ -57,18 +57,12 @@ func (a *App) gxOpenDialog(pick func(path string)) {
 	status.Wrapping = fyne.TextWrapWord
 	var d dialog.Dialog
 	file := widget.NewButton(i18n.T("gui.gx.from_file"), func() {
-		fd := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			p := r.URI().Path()
-			r.Close()
-			d.Hide()
-			pick(p)
-		}, a.win)
-		setDialogDir(fd, a.p.Dir)
-		fd.Resize(fyne.NewSize(820, 560))
-		fd.Show()
+		a.pickFile(pickOpts{Title: i18n.T("gui.gx.open_title"), Mode: pickOpen, Dir: a.p.Dir,
+			Filters: []pickFilter{{Label: i18n.T("gui.pick.f_galaxy"), Exts: []string{".ga", ".gxwf.yml", ".gxwf.yaml"}}, allFiles()}, OnPick: func(paths []string) {
+				p := paths[0]
+				d.Hide()
+				pick(p)
+			}})
 	})
 	fetch := widget.NewButton(i18n.T("gui.gx.download"), func() {
 		if strings.TrimSpace(u.Text) == "" {

@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -261,7 +262,7 @@ func (r *Runner) runGalaxyServer(ctx context.Context, n *Node, w *GxWorkflow, pk
 				return failR(i18n.T("eng.gx.input_missing_run", in.Label))
 			}
 			progress(i18n.T("eng.gx.st_upload", in.Label))
-			ref, ids, err := c.uploadInput(ctx, hist.ID, in, p, r.p.Dir)
+			ref, ids, err := c.uploadInput(ctx, hist.ID, in, p, r.p.Dir, n.GxFormats[in.Label])
 			if err != nil {
 				return failR(i18n.T("eng.gx.upload_failed", in.Label, err))
 			}
@@ -399,125 +400,155 @@ func (c *gxClient) ensureWorkflow(ctx context.Context, w *GxWorkflow, launch str
 	return out.ID, nil
 }
 
-// gxFiles: il pacchetto come elenco di file esistenti (uno per riga), o nil.
-func gxFiles(p *Packet, base string) []string {
-	if p.Len() > 4<<20 {
-		return nil // troppo grande per un elenco di file
-	}
-	b, err := p.Bytes()
-	if err != nil || len(b) == 0 || len(b) > 4<<20 {
-		return nil
-	}
-	var out []string
-	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" {
-			continue
-		}
-		if !filepath.IsAbs(l) {
-			l = filepath.Join(base, l)
-		}
-		st, err := os.Stat(l)
-		if err != nil || st.IsDir() {
-			return nil
-		}
-		out = append(out, l)
-	}
-	return out
-}
-
+// gxPairRe riconosce i due file di una coppia dai suffissi _1/_2 o _R1/_R2.
 var gxPairRe = regexp.MustCompile(`^(.*?)[._-](R?[12])(?:_001)?(\.[^/]*)?$`)
 
-// uploadInput carica un ingresso: un dataset, oppure (collezioni) un dataset
-// per file con la lista o la lista di coppie (forward/reverse da _1/_2 o
-// _R1/_R2). Restituisce il riferimento per l'invocazione e gli id caricati.
-func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *Packet, base string) (map[string]any, []string, error) {
-	ext := "auto"
-	if len(in.Formats) == 1 {
-		ext = in.Formats[0]
+// gxSource: un ingresso dati come file locale, URL o contenuto del pacchetto.
+type gxSource struct {
+	url  string
+	path string
+	pkt  *Packet
+	name string
+}
+
+// gxDataSource interpreta il pacchetto di un ingresso dati: un URL su una
+// sola riga viene scaricato da Galaxy; altrimenti il contenuto (o il file).
+func gxDataSource(p *Packet, label string) gxSource {
+	if p.Len() < 4096 {
+		if b, err := p.Bytes(); err == nil {
+			if t := strings.TrimSpace(string(b)); isRemote(t) && !strings.ContainsAny(t, "\n\t ") {
+				return gxSource{url: t, name: gxIdent(t)}
+			}
+		}
+	}
+	name := label
+	if p.File != "" && p.Off == 0 {
+		name = filepath.Base(p.File)
+	}
+	return gxSource{pkt: p, name: name}
+}
+
+// gxCollection: gli elementi di un ingresso collezione dal pacchetto.
+func gxCollection(p *Packet, base, collType string) ([]GxElem, error) {
+	if p.Len() > 4<<20 {
+		return nil, errors.New(i18n.T("eng.gx.need_files", collType))
+	}
+	b, err := p.Bytes()
+	if err != nil {
+		return nil, err
+	}
+	els, err := ParseGxElements(string(b), base, collType)
+	if err != nil {
+		return nil, err
+	}
+	if len(els) == 0 {
+		return nil, errors.New(i18n.T("eng.gx.need_files", collType))
+	}
+	return els, nil
+}
+
+// uploadInput carica un ingresso nella history: un dataset (file, contenuto
+// o URL) oppure, per le collezioni, un dataset per elemento con la lista o
+// la lista di coppie. Il tipo di dato segue CheckGalaxyFormat (tipo scelto
+// dall'utente, atteso dal workflow o riconosciuto); i CSV attesi come
+// tabulari vengono convertiti. Restituisce il riferimento per l'invocazione
+// e gli id caricati.
+func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *Packet, base, override string) (map[string]any, []string, error) {
+	var ids []string
+	one := func(name, src string, pkt *Packet) (string, error) {
+		compat := CheckGalaxyFormat(src, in.Expected(), override)
+		var id string
+		var err error
+		switch {
+		case isRemote(src):
+			id, err = c.uploadURL(ctx, hid, name, compat.Upload, src)
+		default:
+			var rd io.ReadCloser
+			size := int64(0)
+			if pkt != nil {
+				rd, err = pkt.Open()
+				size = pkt.Len()
+			} else {
+				var f *os.File
+				f, err = os.Open(src)
+				if err == nil {
+					var st os.FileInfo
+					st, err = f.Stat()
+					if err == nil {
+						size = st.Size()
+					}
+				}
+				rd = f
+			}
+			if err != nil {
+				return "", err
+			}
+			defer rd.Close()
+			var body io.Reader = rd
+			if compat.Convert != GxConvNone {
+				b, cerr := convertDelimited(rd, compat.Convert)
+				if cerr != nil {
+					return "", cerr
+				}
+				body, size = bytes.NewReader(b), int64(len(b))
+			}
+			id, err = c.upload(ctx, hid, name, compat.Upload, body, size)
+		}
+		if err == nil {
+			ids = append(ids, id)
+		}
+		return id, err
 	}
 	if in.Kind == GxInData {
-		f, err := p.Open()
-		if err != nil {
-			return nil, nil, err
+		s := gxDataSource(p, in.Label)
+		src := s.url
+		if src == "" {
+			src = s.name
 		}
-		defer f.Close()
-		id, err := c.upload(ctx, hid, in.Label, ext, f, p.Len())
+		var pkt *Packet
+		if s.url == "" {
+			pkt = p
+		}
+		name := in.Label
+		if s.url != "" {
+			name = gxBase(s.url)
+		}
+		id, err := one(name, src, pkt)
 		if err != nil {
 			return nil, nil, err
 		}
 		if err := c.waitDatasets(ctx, []string{id}); err != nil {
 			return nil, nil, err
 		}
-		return map[string]any{"src": "hda", "id": id}, []string{id}, nil
+		return map[string]any{"src": "hda", "id": id}, ids, nil
 	}
-	files := gxFiles(p, base)
-	if len(files) == 0 {
-		return nil, nil, errors.New(i18n.T("eng.gx.need_files", in.CollectionType))
-	}
-	var ids []string
-	upl := func(path string) (string, error) {
-		f, err := os.Open(path)
-		if err != nil {
-			return "", err
-		}
-		defer f.Close()
-		st, err := f.Stat()
-		if err != nil {
-			return "", err
-		}
-		id, err := c.upload(ctx, hid, filepath.Base(path), ext, f, st.Size())
-		if err == nil {
-			ids = append(ids, id)
-		}
-		return id, err
-	}
-	ident := func(path string) string {
-		b := filepath.Base(path)
-		for _, x := range []string{".gz", ".bz2"} {
-			b = strings.TrimSuffix(b, x)
-		}
-		return strings.TrimSuffix(b, filepath.Ext(b))
+	els, err := gxCollection(p, base, in.CollectionType)
+	if err != nil {
+		return nil, nil, err
 	}
 	var elems []map[string]any
 	switch in.CollectionType {
 	case "list":
-		for _, f := range files {
-			id, err := upl(f)
+		for _, e := range els {
+			if e.Rev != "" {
+				return nil, nil, fmt.Errorf(i18n.T("eng.gx.elem_bad_line"), e.ID)
+			}
+			id, err := one(gxBase(e.Src), e.Src, nil)
 			if err != nil {
 				return nil, nil, err
 			}
-			elems = append(elems, map[string]any{"name": ident(f), "src": "hda", "id": id})
+			elems = append(elems, map[string]any{"name": e.ID, "src": "hda", "id": id})
 		}
 	case "list:paired", "paired":
-		pairs := map[string][2]string{}
-		var order []string
-		for _, f := range files {
-			m := gxPairRe.FindStringSubmatch(filepath.Base(f))
-			if m == nil {
-				return nil, nil, fmt.Errorf(i18n.T("eng.gx.not_paired"), filepath.Base(f))
+		for _, e := range els {
+			if e.Rev == "" {
+				return nil, nil, fmt.Errorf(i18n.T("eng.gx.not_paired"), e.ID)
 			}
-			pr := pairs[m[1]]
-			if _, ok := pairs[m[1]]; !ok {
-				order = append(order, m[1])
-			}
-			if strings.HasSuffix(m[2], "1") {
-				pr[0] = f
-			} else {
-				pr[1] = f
-			}
-			pairs[m[1]] = pr
-		}
-		for _, name := range order {
-			pr := pairs[name]
-			if pr[0] == "" || pr[1] == "" {
-				return nil, nil, fmt.Errorf(i18n.T("eng.gx.not_paired"), name)
-			}
-			fw, err := upl(pr[0])
+			fw, err := one(gxBase(e.Src), e.Src, nil)
 			if err != nil {
 				return nil, nil, err
 			}
-			rv, err := upl(pr[1])
+			rv, err := one(gxBase(e.Rev), e.Rev, nil)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -526,13 +557,13 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 				elems = pair
 				break
 			}
-			elems = append(elems, map[string]any{"name": name, "src": "new_collection", "collection_type": "paired",
+			elems = append(elems, map[string]any{"name": e.ID, "src": "new_collection", "collection_type": "paired",
 				"element_identifiers": pair})
 		}
 	default:
 		return nil, nil, fmt.Errorf(i18n.T("eng.gx.collection_type"), in.CollectionType)
 	}
-	// gli elementi copiati nella collezione devono avere già il formato
+	// gli elementi copiati nella collezione devono avere già il tipo
 	// riconosciuto: si aspetta la fine dei caricamenti
 	if err := c.waitDatasets(ctx, ids); err != nil {
 		return nil, nil, err
@@ -540,13 +571,32 @@ func (c *gxClient) uploadInput(ctx context.Context, hid string, in GxInput, p *P
 	var coll struct {
 		ID string `json:"id"`
 	}
-	err := c.do(ctx, "POST", "/api/histories/"+hid+"/contents", map[string]any{
+	err = c.do(ctx, "POST", "/api/histories/"+hid+"/contents", map[string]any{
 		"type": "dataset_collection", "collection_type": in.CollectionType, "name": in.Label,
 		"element_identifiers": elems, "copy_elements": true}, &coll)
 	if err != nil {
 		return nil, nil, err
 	}
 	return map[string]any{"src": "hdca", "id": coll.ID}, ids, nil
+}
+
+// uploadURL fa scaricare a Galaxy un file da un URL (tool upload1).
+func (c *gxClient) uploadURL(ctx context.Context, hid, name, ext, u string) (string, error) {
+	var out struct {
+		Outputs []struct {
+			ID string `json:"id"`
+		} `json:"outputs"`
+	}
+	err := c.do(ctx, "POST", "/api/tools", map[string]any{"tool_id": "upload1", "history_id": hid,
+		"inputs": map[string]any{"files_0|url_paste": u, "files_0|NAME": name, "files_0|type": "upload_dataset",
+			"dbkey": "?", "file_type": ext}}, &out)
+	if err != nil {
+		return "", err
+	}
+	if len(out.Outputs) == 0 {
+		return "", errors.New(i18n.T("galaxy.err.reply", "outputs"))
+	}
+	return out.Outputs[0].ID, nil
 }
 
 // upload carica un file nella history con il tool upload1 (multipart). La
@@ -1000,18 +1050,16 @@ func (r *Runner) runPlanemo(ctx context.Context, n *Node, w *GxWorkflow, pk map[
 			if p == nil {
 				continue
 			}
-			path := p.File
-			if path == "" || p.Off != 0 {
-				path = filepath.Join(indir, gxFileName(in.Label, ""))
-				b, err := p.Bytes()
-				if err != nil {
-					return Result{Status: StError, Message: err.Error()}, nil
-				}
-				os.WriteFile(path, b, 0o644)
+			src := gxDataSource(p, in.Label)
+			var e map[string]any
+			var err error
+			if src.url != "" {
+				e, err = planemoFile(src.url, nil, in, n.GxFormats[in.Label], indir, in.Label)
+			} else {
+				e, err = planemoFile(src.name, p, in, n.GxFormats[in.Label], indir, in.Label)
 			}
-			e := map[string]any{"class": "File", "path": path}
-			if len(in.Formats) == 1 {
-				e["filetype"] = in.Formats[0]
+			if err != nil {
+				return Result{Status: StError, Message: err.Error()}, nil
 			}
 			job[in.Label] = e
 		case GxInCollection:
@@ -1019,16 +1067,30 @@ func (r *Runner) runPlanemo(ctx context.Context, n *Node, w *GxWorkflow, pk map[
 			if p == nil {
 				continue
 			}
-			files := gxFiles(p, r.p.Dir)
-			if len(files) == 0 {
-				return Result{Status: StError, Message: i18n.T("eng.gx.need_files", in.CollectionType)}, nil
+			els, err := gxCollection(p, r.p.Dir, in.CollectionType)
+			if err != nil {
+				return Result{Status: StError, Message: err.Error()}, nil
 			}
-			var els []map[string]any
-			for _, f := range files {
-				b := filepath.Base(f)
-				els = append(els, map[string]any{"class": "File", "identifier": strings.TrimSuffix(b, filepath.Ext(b)), "path": f})
+			var items []map[string]any
+			for k, e := range els {
+				f, err := planemoFile(e.Src, nil, in, n.GxFormats[in.Label], indir, fmt.Sprintf("%s_%d", in.Label, k))
+				if err != nil {
+					return Result{Status: StError, Message: err.Error()}, nil
+				}
+				if e.Rev == "" {
+					f["identifier"] = e.ID
+					items = append(items, f)
+					continue
+				}
+				rv, err := planemoFile(e.Rev, nil, in, n.GxFormats[in.Label], indir, fmt.Sprintf("%s_%d_r", in.Label, k))
+				if err != nil {
+					return Result{Status: StError, Message: err.Error()}, nil
+				}
+				f["identifier"], rv["identifier"] = "forward", "reverse"
+				items = append(items, map[string]any{"class": "Collection", "collection_type": "paired", "identifier": e.ID,
+					"elements": []map[string]any{f, rv}})
 			}
-			job[in.Label] = map[string]any{"class": "Collection", "collection_type": "list", "elements": els}
+			job[in.Label] = map[string]any{"class": "Collection", "collection_type": in.CollectionType, "elements": items}
 		}
 	}
 	jb, _ := yaml.Marshal(job)
@@ -1056,4 +1118,57 @@ func (r *Runner) runPlanemo(ctx context.Context, n *Node, w *GxWorkflow, pk map[
 	res.Status = StOK
 	res.Message = i18n.T("eng.gx.planemo_done", w.Name)
 	return res, map[string]*Packet{"err": {Data: log.Bytes()}}
+}
+
+// planemoFile descrive un file per job.yml (path o location), con il tipo di
+// dato e, se serve, la conversione CSV/tabulare in una copia in indir.
+func planemoFile(src string, pkt *Packet, in GxInput, override, indir, tmpName string) (map[string]any, error) {
+	compat := CheckGalaxyFormat(src, in.Expected(), override)
+	e := map[string]any{"class": "File"}
+	if compat.Upload != "" && compat.Upload != "auto" {
+		e["filetype"] = compat.Upload
+	}
+	if isRemote(src) {
+		e["location"] = src
+		return e, nil
+	}
+	path := src
+	if pkt != nil && (pkt.File == "" || pkt.Off != 0) || compat.Convert != GxConvNone {
+		var rd io.ReadCloser
+		var err error
+		if pkt != nil {
+			rd, err = pkt.Open()
+		} else {
+			rd, err = os.Open(src)
+		}
+		if err != nil {
+			return nil, err
+		}
+		defer rd.Close()
+		b, err := convertDelimited(rd, compat.Convert)
+		if err != nil {
+			return nil, err
+		}
+		path = filepath.Join(indir, gxFileName(tmpName, compat.Upload))
+		if err := os.WriteFile(path, b, 0o644); err != nil {
+			return nil, err
+		}
+	} else if pkt != nil {
+		path = pkt.File
+	}
+	e["path"] = path
+	return e, nil
+}
+
+// gxBase: il nome con cui caricare un file o un URL (l'ultima parte del
+// percorso, senza query).
+func gxBase(src string) string {
+	if i := strings.IndexAny(src, "?#"); i > 0 && isRemote(src) {
+		src = src[:i]
+	}
+	b := path.Base(filepath.ToSlash(src))
+	if b == "." || b == "/" || b == "" {
+		return "dataset"
+	}
+	return b
 }

@@ -78,21 +78,13 @@ func (a *App) subFields(box *fyne.Container, n *engine.Node) {
 		refresh()
 	}
 	browse := tipButton(i18n.T("common.browse"), i18n.T("gui.tip.browse"), func() {
-		d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil || r == nil {
-				return
-			}
-			path := r.URI().Path()
-			r.Close()
+		a.pickFile(pickOpts{Title: i18n.T("common.open"), Mode: pickOpen, Filters: yamlFilters(), Dir: a.p.Dir, OnPick: func(paths []string) {
+			path := paths[0]
 			if rel, err := filepath.Rel(a.p.Dir, path); err == nil && !strings.HasPrefix(rel, "..") {
 				path = rel
 			}
 			pathE.SetText(path)
-		}, a.win)
-		d.SetFilter(yamlFilter())
-		setDialogDir(d, a.p.Dir)
-		d.Resize(fyne.NewSize(820, 560))
-		d.Show()
+		}})
 	})
 	mods := tipButton(i18n.T("gui.module.pick"), i18n.T("gui.module.pick_tip"), func() {
 		a.moduleDialog(func(ref string) { pathE.SetText(ref) })
