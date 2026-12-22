@@ -7,6 +7,7 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 ## [Unreleased]
 
 ### Added
+- **Galaxy**: files of any format can always be used; a type different from the expected one is a warning (not an error) with the type it will be uploaded as, and the upload datatype accepts any Galaxy datatype typed by hand (GUI and browser editor).
 - **Galaxy**: when a workflow input does not declare its datatype, the types mentioned in its description (e.g. "paired-end raw reads in fastqsanger or fastqsanger.gz format", also "fastqsanger(.gz)") are used as expected types, marked "from the description"; HTML entities in descriptions are decoded.
 
 ## [2026.12.15] — 2026-12-22

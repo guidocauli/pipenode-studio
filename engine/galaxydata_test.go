@@ -182,7 +182,7 @@ func TestGxSources(t *testing.T) {
 	p.Nodes[0].Path = "r.fa"
 	os.WriteFile(filepath.Join(dir, "r.fa"), []byte(">x\n"), 0o644)
 	iss = GxInputProblems(w, n, GxSources(p, n, w))
-	if len(iss) != 1 || iss[0].Level != GxIssueErr {
+	if len(iss) != 1 || iss[0].Level != GxIssueWarn {
 		t.Errorf("fasta per tabular: %+v", iss)
 	}
 }

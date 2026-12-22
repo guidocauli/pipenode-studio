@@ -1957,7 +1957,7 @@
  "eng.gx.param_type": "value %q is not of type %s",
  "eng.gx.param_range": "value %s out of range (%s)",
  "eng.gx.param_options": "value %q not allowed (allowed: %s)",
- "eng.gx.format_bad": "datatype %s not compatible with the expected one (%s)",
+ "eng.gx.format_bad": "datatype %s differs from the expected one (%s).",
  "eng.gx.format_conv": "the CSV file is converted to tabular on upload",
  "cli.gx.inferred": "(inferred)",
  "gui.pick.all": "Select all",
@@ -2019,7 +2019,7 @@
  "gui.gxd.tests_help": "Test cases of the workflow (%s): inputs become connected Input nodes, remote files stay URLs downloaded by Galaxy.",
  "gui.gxd.tests_tip": "Applies the inputs and parameters of one of the test cases shipped with the workflow.",
  "gui.gxd.type": "Datatype",
- "gui.gxd.type_help": "Type declared to Galaxy on upload. Automatic: the type expected by the workflow that matches the file, otherwise the one detected from the extension.",
+ "gui.gxd.type_help": "Type declared to Galaxy on upload: chosen from the menu or typed as any Galaxy datatype. Automatic: the type expected by the workflow that matches the file, otherwise the one detected from the extension.",
  "gui.gxd.unlinked": "Not connected: required input",
  "gui.gxd.unlinked_opt": "Not connected (optional)",
  "gui.gxd.url": "URL…",
@@ -2032,5 +2032,6 @@
  "cli.err.gx_no_tests": "no tests file (-tests.yml) next to the workflow",
  "cli.err.gx_test_n": "test case %d not found (the file contains %d)",
  "cli.err.gx_glob_one": "%s: for a data input the glob must match exactly one file (%d found)",
- "cli.gx.described": "(from the description)"
+ "cli.gx.described": "(from the description)",
+ "eng.gx.format_hint": "The file is uploaded as %s; a different type can be set in Datatype."
 }

@@ -940,7 +940,9 @@ func GxInputProblems(w *GxWorkflow, n *Node, sources map[string][]string) []GxIs
 		}
 		switch {
 		case bad != "":
-			out = append(out, GxIssue{Level: GxIssueErr, Step: in.Label, Msg: i18n.T("eng.gx.format_bad", bad, strings.Join(in.Expected(), ", "))})
+			// avviso, non errore: il tipo atteso può essere dedotto, e
+			// l'utente può caricare un file di qualsiasi tipo
+			out = append(out, GxIssue{Level: GxIssueWarn, Step: in.Label, Msg: i18n.T("eng.gx.format_bad", bad, strings.Join(in.Expected(), ", ")) + " " + i18n.T("eng.gx.format_hint", bad)})
 		case conv:
 			out = append(out, GxIssue{Level: GxIssueInfo, Step: in.Label, Msg: i18n.T("eng.gx.format_conv")})
 		}

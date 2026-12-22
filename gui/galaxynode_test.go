@@ -108,7 +108,7 @@ func TestGalaxyData(t *testing.T) {
 		t.Fatalf("ingresso: %+v", up)
 	}
 	line := a.gxStateLine(engine.GxDataStatus(a.p, n, w)[0])
-	if !strings.HasPrefix(line, "✗") {
+	if !strings.HasPrefix(line, "⚠") {
 		t.Errorf("fasta per fastq: %s", line)
 	}
 	// stesso nodo riusato

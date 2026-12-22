@@ -2414,7 +2414,7 @@ function gxDataBox(n) {
         case 'content': lines.push('● ' + what + ' ' + t('gui.gxd.content')); break;
         case 'runtime': lines.push('● ' + what + ' ' + t('gui.gxd.runtime')); break;
         case 'not_list': lines.push('✗ ' + what + (st.error ? '\n' + st.error : ' ' + t('gui.gxd.not_list'))); bad = true; break;
-        case 'bad': lines.push('✗ ' + what + '\n' + t('eng.gx.format_bad').replace('%s', st.detected).replace('%s', (st.expected || []).join(', '))); bad = true; break;
+        case 'bad': lines.push('⚠ ' + what + '\n' + t('eng.gx.format_bad').replace('%s', st.detected).replace('%s', (st.expected || []).join(', ')) + ' ' + t('eng.gx.format_hint').replace('%s', st.detected)); break;
         case 'convert': lines.push('✓ ' + what + '\n' + t('eng.gx.format_conv')); break;
         default: lines.push('✓ ' + what + (st.types ? ' · ' + st.types.join(', ') : ''));
       }
@@ -2432,17 +2432,20 @@ function gxDataBox(n) {
         });
         refresh();
       } });
-      const typ = el('select', { onchange: (ev) => {
+      // menu dei tipi noti, ma si può scrivere qualsiasi tipo di Galaxy
+      const dl = el('datalist', { id: 'gxdt-' + n.id + '-' + st.port }, [...new Set([...(st.expected || []), ...(r.datatypes || [])])].map((x) => el('option', { value: x })));
+      const typ = el('input', { type: 'text', spellcheck: 'false', placeholder: t('common.automatic'), value: st.format || '', onchange: (ev) => {
+        const v = ev.target.value.trim();
         n.gx_formats = n.gx_formats || {};
-        if (ev.target.value) n.gx_formats[st.label] = ev.target.value; else delete n.gx_formats[st.label];
+        if (v) n.gx_formats[st.label] = v; else delete n.gx_formats[st.label];
         if (!Object.keys(n.gx_formats).length) delete n.gx_formats;
         onEdit(n);
         refresh();
-      } }, [el('option', { value: '', text: t('common.automatic') })].concat([...new Set([...(st.expected || []), ...(r.datatypes || []), ...(st.format ? [st.format] : [])])].map((x) => el('option', { value: x, text: x }))));
-      typ.value = st.format || '';
+      } });
+      typ.setAttribute('list', dl.id);
       box.append(el('div', { class: 'f' }, el('label', { text: st.port + ' · ' + st.label }), desc),
         field(t('gui.gxd.files') + ' / ' + t('gui.gxd.url'), el('div', { class: 'f inline' }, ta, set), t('gui.gxd.url_help')),
-        field(t('gui.gxd.type'), typ, t('gui.gxd.type_help')));
+        field(t('gui.gxd.type'), el('div', {}, typ, dl), t('gui.gxd.type_help')));
     }
   };
   refresh();

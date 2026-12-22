@@ -1957,7 +1957,7 @@
  "eng.gx.param_type": "valore %q non di tipo %s",
  "eng.gx.param_range": "valore %s fuori dai limiti (%s)",
  "eng.gx.param_options": "valore %q non ammesso (ammessi: %s)",
- "eng.gx.format_bad": "tipo di dato %s non compatibile con quello atteso (%s)",
+ "eng.gx.format_bad": "tipo di dato %s diverso da quello atteso (%s).",
  "eng.gx.format_conv": "il file CSV viene convertito in tabulare al caricamento",
  "cli.gx.inferred": "(dedotto)",
  "gui.pick.all": "Seleziona tutti",
@@ -2019,7 +2019,7 @@
  "gui.gxd.tests_help": "Casi di test del workflow (%s): gli ingressi diventano nodi Input collegati, i file remoti restano URL scaricati da Galaxy.",
  "gui.gxd.tests_tip": "Applica gli ingressi e i parametri di uno dei casi di test distribuiti con il workflow.",
  "gui.gxd.type": "Tipo di dato",
- "gui.gxd.type_help": "Tipo dichiarato a Galaxy al caricamento. Automatico: il tipo atteso dal workflow compatibile con il file, altrimenti quello riconosciuto dall'estensione.",
+ "gui.gxd.type_help": "Tipo dichiarato a Galaxy al caricamento: si sceglie dal menu o si scrive un qualsiasi tipo di Galaxy. Automatico: il tipo atteso dal workflow compatibile con il file, altrimenti quello riconosciuto dall'estensione.",
  "gui.gxd.unlinked": "Scollegato: ingresso obbligatorio",
  "gui.gxd.unlinked_opt": "Scollegato (facoltativo)",
  "gui.gxd.url": "URL…",
@@ -2032,5 +2032,6 @@
  "cli.err.gx_no_tests": "nessun file dei test (-tests.yml) accanto al workflow",
  "cli.err.gx_test_n": "caso di test %d inesistente (il file ne contiene %d)",
  "cli.err.gx_glob_one": "%s: per un ingresso dati il glob deve corrispondere a un solo file (trovati %d)",
- "cli.gx.described": "(dalla descrizione)"
+ "cli.gx.described": "(dalla descrizione)",
+ "eng.gx.format_hint": "Il file viene caricato come %s; un tipo diverso si indica in Tipo di dato."
 }

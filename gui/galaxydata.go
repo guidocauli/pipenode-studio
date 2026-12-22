@@ -115,22 +115,25 @@ func (a *App) gxDataSection(box *fyne.Container, n *engine.Node, w *engine.GxWor
 				opts = append(opts, f)
 			}
 		}
-		typ := widget.NewSelect(opts, nil)
-		typ.Selected = opts[0]
-		if v := n.GxFormats[label]; v != "" {
-			if !seen[v] {
-				typ.Options = append(typ.Options, v)
-			}
-			typ.Selected = v
-		}
+		// menu dei tipi noti, ma si può scrivere qualsiasi tipo di Galaxy
+		typ := widget.NewSelectEntry(opts)
+		typ.SetPlaceHolder(opts[0])
+		typ.SetText(n.GxFormats[label])
 		typ.OnChanged = func(s string) {
+			s = strings.TrimSpace(s)
 			if s == opts[0] {
 				s = ""
 			}
+			if s == n.GxFormats[label] {
+				return
+			}
 			a.gxSetFormat(n, label, s)
-			a.renderInspector()
 			a.onEdit(false)
+			if contains(opts, s) || s == "" {
+				a.renderInspector() // scelta dal menu: aggiorna lo stato
+			}
 		}
+		typ.OnSubmitted = func(string) { a.renderInspector() }
 		typRow := field(i18n.T("gui.gxd.type"), typ, i18n.T("gui.gxd.type_help"))
 		box.Add(container.NewVBox(title, desc, container.NewGridWithColumns(2, files, urlB), typRow))
 	}
@@ -216,7 +219,7 @@ func (a *App) gxStateLine(st engine.GxInputState) string {
 		}
 		return "✗ " + what + " " + i18n.T("gui.gxd.not_list")
 	case "bad":
-		return "✗ " + what + "\n" + i18n.T("eng.gx.format_bad", st.Detected, strings.Join(st.Expected, ", "))
+		return "⚠ " + what + "\n" + i18n.T("eng.gx.format_bad", st.Detected, strings.Join(st.Expected, ", ")) + " " + i18n.T("eng.gx.format_hint", st.Detected)
 	case "convert":
 		return "✓ " + what + "\n" + i18n.T("eng.gx.format_conv")
 	}
