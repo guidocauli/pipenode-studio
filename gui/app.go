@@ -9,6 +9,7 @@ import (
 	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 	"github.com/guidocauli/pipenode-studio/i18n"
 	"sync"
+	"testing"
 
 	"context"
 	"encoding/json"
@@ -739,7 +740,7 @@ func (a *App) runWith(mode, until string) {
 				}
 				// nei test il driver non serializza fyne.Do: niente aggiornamenti
 				// ritardati in parallelo al test (il run aggiorna tutto alla fine)
-				if !pending && !syncUI {
+				if !pending && !syncUI && !testing.Testing() {
 					pending = true
 					a.runs.Add(1)
 					time.AfterFunc(30*time.Millisecond, func() {
