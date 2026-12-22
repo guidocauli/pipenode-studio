@@ -190,11 +190,11 @@ func TestGxSources(t *testing.T) {
 func TestGxTypesInText(t *testing.T) {
 	for text, want := range map[string]string{
 		"paired-end raw reads in `fastqsanger` or `fastqsanger.gz` format": "fastqsanger,fastqsanger.gz",
-		"Illumina fastqsanger(.gz) files":                                   "fastqsanger,fastqsanger.gz",
-		"A BAM file and a GTF annotation":                                   "bam,gtf",
-		"Matrix with features as rows":                                      "",
-		"see reads.fastqsanger.gz or my_bed_file":                           "",
-		"Reference genome (fasta)":                                          "fasta",
+		"Illumina fastqsanger(.gz) files":                                  "fastqsanger,fastqsanger.gz",
+		"A BAM file and a GTF annotation":                                  "bam,gtf",
+		"Matrix with features as rows":                                     "",
+		"see reads.fastqsanger.gz or my_bed_file":                          "",
+		"Reference genome (fasta)":                                         "fasta",
 	} {
 		if got := strings.Join(gxTypesInText(text), ","); got != want {
 			t.Errorf("%q: %q, atteso %q", text, got, want)

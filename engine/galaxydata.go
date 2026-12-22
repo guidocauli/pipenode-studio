@@ -657,11 +657,11 @@ type GxInputState struct {
 	Expected []string `json:"expected,omitempty"`
 	Inferred bool     `json:"inferred,omitempty"`
 	// ExpectedFrom: declared, described (dalla descrizione), inferred.
-	ExpectedFrom string `json:"expected_from,omitempty"`
-	Exts     []string `json:"exts,omitempty"`
-	Optional bool     `json:"optional,omitempty"`
-	From     string   `json:"from,omitempty"` // nodo collegato
-	Sources  []string `json:"sources,omitempty"`
+	ExpectedFrom string   `json:"expected_from,omitempty"`
+	Exts         []string `json:"exts,omitempty"`
+	Optional     bool     `json:"optional,omitempty"`
+	From         string   `json:"from,omitempty"` // nodo collegato
+	Sources      []string `json:"sources,omitempty"`
 	// State: none (scollegato), content (testo caricato così com'è),
 	// runtime (prodotto da un altro nodo), not_list, ok, convert, bad.
 	State    string   `json:"state"`
