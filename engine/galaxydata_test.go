@@ -71,6 +71,14 @@ func TestParseGxElements(t *testing.T) {
 	if err != nil || len(els) != 2 || els[0].ID != "campione" || els[1].Src != "https://example.org/a.fq.gz" {
 		t.Errorf("identificatori: %+v %v", els, err)
 	}
+	// glob, anche per le coppie
+	els, err = ParseGxElements("S*_R?.fastq.gz\nS2_?.fq\n", dir, "list:paired")
+	if err != nil || len(els) != 2 || els[0].ID != "S1" || els[1].ID != "S2" {
+		t.Errorf("glob: %+v %v", els, err)
+	}
+	if _, err := ParseGxElements("x.fq\nnulla*.fq\n", dir, "list"); err == nil {
+		t.Error("glob senza corrispondenze non segnalato")
+	}
 	if _, err := ParseGxElements("x.fq\nmanca.fq\n", dir, "list"); err == nil {
 		t.Error("file mancante non segnalato")
 	}
@@ -148,8 +156,8 @@ func TestPlanGxTest(t *testing.T) {
 		t.Fatalf("limiti: %+v", in)
 	}
 	for v, ok := range map[string]bool{"5": true, "0": false, "2.5": false, "abc": false, "{var:n}": true} {
-		if (gxParamProblem(*in, v) == "") != ok {
-			t.Errorf("parametro %q: %q", v, gxParamProblem(*in, v))
+		if (GxParamProblem(*in, v) == "") != ok {
+			t.Errorf("parametro %q: %q", v, GxParamProblem(*in, v))
 		}
 	}
 }

@@ -6,6 +6,13 @@ All notable changes to PipeNode Studio (called DataPipe up to version 2026.12.5)
 
 ## [Unreleased]
 
+### Added
+- **Galaxy workflow data**: inspector section with, for each data input, the expected type (declared or inferred from the receiving tools), compatible extensions, the author's description, the connected source and its compatibility; files (several, with glob search, for collections) and URLs written to a connected Input node; datatype on upload (`gx_formats`); test data from the workflow `-tests.yml` file (also downloaded with IWC workflows). Same section in the browser editor.
+- **Galaxy uploads**: datatype from the workflow when compatible with the file, CSV converted to tabular, URLs downloaded by Galaxy, collection lists with identifiers (`id<TAB>file`, `id<TAB>forward<TAB>reverse`) and globs; Planemo `job.yml` with identifiers, pairs, filetypes and `location`.
+- **Parameter checks**: limits and allowed values of Galaxy workflow parameters, checked in the inspector, in the browser editor and in the server check together with the file types.
+- **CLI**: `pipenode galaxy run` accepts URLs and globs in `--input`, `--format label=type` and `--test N`; `inspect` shows inferred types, descriptions and parameter limits.
+- **File chooser**: editable path (Enter, `~`, globs), breadcrumbs, places and recent folders, extension filters, glob search in the subtree (`**` supported), multiple selection, hidden files, new folder, overwrite confirmation; used by every open, save and folder dialog.
+
 ## [2026.12.14] — 2026-12-21
 
 ### Added

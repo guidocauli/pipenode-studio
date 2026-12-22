@@ -2242,9 +2242,24 @@ function galaxyFields(n) {
         ctl = el('select', { onchange: (ev) => set(ev.target.value) }, ['', 'true', 'false'].map((o) => el('option', { value: o, text: o || (x.default ? t('gui.nf.default').replace('%s', x.default) : '—') })));
         ctl.value = cur;
       } else {
-        ctl = el('input', { type: 'text', value: cur, placeholder: x.default || '', spellcheck: 'false', oninput: (ev) => set(ev.target.value.trim()) });
+        const valid = (v) => {
+          if (!v || /\{var:/.test(v)) return true;
+          if (x.param_type === 'integer' || x.param_type === 'int' || x.param_type === 'float') {
+            const f = Number(v);
+            if (v.trim() === '' || Number.isNaN(f) || (x.param_type !== 'float' && !Number.isInteger(f))) return false;
+            if ((x.min != null && f < x.min) || (x.max != null && f > x.max)) return false;
+          }
+          return !(x.options && x.options.length && !x.options.includes(v));
+        };
+        ctl = el('input', { type: 'text', value: cur, placeholder: x.default || '', spellcheck: 'false', oninput: (ev) => {
+          const v = ev.target.value.trim();
+          ev.target.classList.toggle('bad', !valid(v));
+          set(v);
+        } });
+        ctl.classList.toggle('bad', !valid(cur));
       }
-      params.append(field(x.label + (x.optional || x.default ? '' : ' *') + '  (' + x.param_type + ')', ctl, x.annotation || ''));
+      const range = x.min != null && x.max != null ? x.min + '–' + x.max : x.min != null ? '≥ ' + x.min : x.max != null ? '≤ ' + x.max : '';
+      params.append(field(x.label + (x.optional || x.default ? '' : ' *') + '  (' + x.param_type + ')', ctl, [x.annotation || '', range ? t('gui.gxd.range').replace('%s', range) : '', x.options ? t('gui.gxd.range').replace('%s', x.options.join(', ')) : ''].filter(Boolean).join('\n')));
     }
     if (changed) { pruneEdges(); onEdit(n); }
   };
@@ -2297,6 +2312,7 @@ function galaxyFields(n) {
     field(t('gui.gx.workflow'), wf, t('gui.gx.workflow_help')),
     field(t('gui.gx.url'), el('div', { class: 'f inline' }, urlIn, fetchBtn), t('gui.gx.url_help')),
     status, info,
+    n.gx_workflow ? gxDataBox(n) : el('div', {}),
     el('h4', { text: t('gui.gx.sec_run') }),
     field(t('gui.gx.engine'), eng, t('gui.gx.engine_help')),
     field(t('gui.gx.history'), textInput(n, 'gx_history', { placeholder: t('gui.gx.history_ph') }), t('gui.gx.history_help')),
@@ -2320,6 +2336,117 @@ function galaxyFields(n) {
     }
   }
   return out;
+}
+
+// gxBindInput mette i dati in un nodo Input collegato alla porta del nodo
+// Galaxy: riusa quello collegato se serve solo a questo ingresso, altrimenti
+// ne crea uno a sinistra.
+function gxBindInput(n, i, label, set) {
+  const port = n.id + '.' + (i ? 'in' + (i + 1) : 'in');
+  const e = S.p.edges.find((x) => x.to === port);
+  const up = e ? nodeById(refNode(e.from)) : null;
+  if (up && up.type === 'input' && S.p.edges.filter((x) => refNode(x.from) === up.id).length === 1) {
+    set(up);
+  } else {
+    const x = { id: newId('input'), type: 'input', label, pos: [n.pos[0] - W - 70, n.pos[1] + i * 90] };
+    set(x);
+    S.p.nodes.push(x);
+    S.p.edges = S.p.edges.filter((y) => y.to !== port);
+    S.p.edges.push({ from: x.id + '.out', to: port });
+  }
+  onEdit(n);
+}
+
+// gxDataBox: dati del workflow (tipo atteso, sorgente, compatibilità, file o
+// URL, tipo di dato al caricamento) e casi di test.
+function gxDataBox(n) {
+  const box = el('div', {});
+  const refresh = async () => {
+    let r;
+    try { r = await apiJSON('/api/gxwf/data', { pipeline: payload(), node: n.id }); } catch (e) { r = { error: e.message }; }
+    box.textContent = '';
+    if (r.error) return;
+    if (!(r.states || []).length && !r.tests) return;
+    box.append(el('h4', { text: t('gui.gxd.sec') }));
+    if (r.tests && r.tests.length) {
+      const sel = el('select', {}, r.tests.map((x, k) => el('option', { value: k, text: (k + 1) + '. ' + (x.doc || '') })));
+      const prev = el('div', { class: 'substatus' });
+      prev.style.whiteSpace = 'pre-line';
+      const show = () => {
+        const p = r.tests[+sel.value];
+        const lines = (p.inputs || []).map((x) => '• ' + x.label + ': ' + (x.path || (x.items === 1 ? (x.text || '').trim() : t('gui.gxd.n_items').replace('%d', x.items))) + (x.format ? ' (' + x.format + ')' : ''));
+        for (const [k, v] of Object.entries(p.params || {})) lines.push('• ' + k + ' = ' + v);
+        for (const w of p.warnings || []) lines.push('⚠ ' + w);
+        prev.textContent = lines.join('\n');
+      };
+      sel.onchange = show;
+      show();
+      const apply = el('button', { text: t('gui.gxd.apply'), onclick: () => {
+        const p = r.tests[+sel.value];
+        for (const x of p.inputs || []) {
+          const i = (n.gx_inputs || []).indexOf(x.label);
+          if (i < 0) continue;
+          gxBindInput(n, i, x.label, (u) => {
+            delete u.path; delete u.text;
+            if (x.path) { u.source = 'file'; u.path = x.path; } else { u.source = 'text'; u.text = x.text; }
+          });
+          if (x.format) { n.gx_formats = n.gx_formats || {}; n.gx_formats[x.label] = x.format; }
+        }
+        if (p.params && Object.keys(p.params).length) n.gx_params = Object.assign(n.gx_params || {}, p.params);
+        onEdit(n);
+        renderInspector();
+      } });
+      box.append(field(t('gui.gxd.tests'), el('div', { class: 'f inline' }, sel, apply), t('gui.gxd.tests_help').replace('%s', r.tests_file || '')), prev);
+    }
+    for (const st of r.states || []) {
+      const i = (n.gx_inputs || []).indexOf(st.label);
+      const coll = st.kind === 'collection';
+      const lines = [t('gui.gxd.expected').replace('%s', coll ? st.collection_type + (st.expected ? ' · ' + st.expected.join(', ') : '') : (st.expected ? st.expected.join(', ') + (st.inferred ? ' ' + t('cli.gx.inferred') : '') : t('gui.gxd.any')))];
+      if (coll) lines.push(t({ list: 'gui.gxd.coll_list', 'list:paired': 'gui.gxd.coll_list_paired', paired: 'gui.gxd.coll_paired' }[st.collection_type] || 'gui.gxd.coll_other'));
+      if (st.exts && st.exts.length <= 12) lines.push(t('gui.gxd.exts').replace('%s', st.exts.join(' ')));
+      const from = st.from ? t('gui.gxd.from_node').replace('%s', (nodeById(st.from) || {}).label || st.from) : '';
+      const d = (S.p.dir || '').replace(/\/$/, '');
+      const rel = (p) => (d && p.startsWith(d + '/') ? p.slice(d.length + 1) : p);
+      const what = from + (st.sources && st.sources.length ? (coll ? ' ' + t('gui.gxd.n_files').replace('%d', st.sources.length) : ': ' + rel(st.sources[0])) : '');
+      let bad = false;
+      switch (st.state) {
+        case 'none': lines.push(st.optional ? '○ ' + t('gui.gxd.unlinked_opt') : '✗ ' + t('gui.gxd.unlinked')); bad = !st.optional; break;
+        case 'content': lines.push('● ' + what + ' ' + t('gui.gxd.content')); break;
+        case 'runtime': lines.push('● ' + what + ' ' + t('gui.gxd.runtime')); break;
+        case 'not_list': lines.push('✗ ' + what + (st.error ? '\n' + st.error : ' ' + t('gui.gxd.not_list'))); bad = true; break;
+        case 'bad': lines.push('✗ ' + what + '\n' + t('eng.gx.format_bad').replace('%s', st.detected).replace('%s', (st.expected || []).join(', '))); bad = true; break;
+        case 'convert': lines.push('✓ ' + what + '\n' + t('eng.gx.format_conv')); break;
+        default: lines.push('✓ ' + what + (st.types ? ' · ' + st.types.join(', ') : ''));
+      }
+      const desc = el('div', { class: 'substatus' + (bad ? ' bad' : '') });
+      desc.style.whiteSpace = 'pre-line';
+      desc.textContent = lines.join('\n');
+      const ta = coll ? el('textarea', { rows: 4, spellcheck: 'false', placeholder: t('gui.gxd.urls_ph') }) : el('input', { type: 'text', spellcheck: 'false', placeholder: 'data/file' + ((st.exts || [])[0] || '') + '  ·  https://…' });
+      ta.classList.add('mono');
+      const set = el('button', { text: t('gui.gxd.apply'), title: t('gui.gxd.url_help'), onclick: () => {
+        const v = ta.value.trim();
+        if (!v || i < 0) return;
+        gxBindInput(n, i, st.label, (u) => {
+          delete u.path; delete u.text;
+          if (coll || v.includes('://')) { u.source = 'text'; u.text = v + '\n'; } else { u.source = 'file'; u.path = v; }
+        });
+        refresh();
+      } });
+      const typ = el('select', { onchange: (ev) => {
+        n.gx_formats = n.gx_formats || {};
+        if (ev.target.value) n.gx_formats[st.label] = ev.target.value; else delete n.gx_formats[st.label];
+        if (!Object.keys(n.gx_formats).length) delete n.gx_formats;
+        onEdit(n);
+        refresh();
+      } }, [el('option', { value: '', text: t('common.automatic') })].concat([...new Set([...(st.expected || []), ...(r.datatypes || []), ...(st.format ? [st.format] : [])])].map((x) => el('option', { value: x, text: x }))));
+      typ.value = st.format || '';
+      box.append(el('div', { class: 'f' }, el('label', { text: st.port + ' · ' + st.label }), desc),
+        field(t('gui.gxd.files') + ' / ' + t('gui.gxd.url'), el('div', { class: 'f inline' }, ta, set), t('gui.gxd.url_help')),
+        field(t('gui.gxd.type'), typ, t('gui.gxd.type_help')));
+    }
+  };
+  refresh();
+  return box;
 }
 
 // nfcoreFields: pipeline (con il catalogo di nf-co.re), revisione, profili,

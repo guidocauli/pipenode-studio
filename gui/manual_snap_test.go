@@ -256,6 +256,7 @@ func TestManualScreenshots(t *testing.T) {
 			for _, k := range []string{"gui.gx.sec_run", "gui.gx.sec_params", "gui.nf.sec_reports"} {
 				a.secOpen[i18n.T(k)] = true
 			}
+			a.secOpen[i18n.T("gui.gxd.sec")] = false
 			a.selectNode(g.ID)
 			a.graph.Refresh()
 			shot("galaxynode")
@@ -306,9 +307,66 @@ func TestManualScreenshots(t *testing.T) {
 				a.secOpen[i18n.T(k)] = false
 			}
 			a.secOpen[i18n.T("gui.gx.sec_jobs")] = true
+			a.secOpen[i18n.T("gui.gxd.sec")] = false
 			a.selectNode(g.ID)
 			a.graph.Refresh()
 			shot("galaxyjobs")
+		}
+
+		// dati del workflow: tabella CSV convertita, parametro con limiti
+		{
+			dir := t.TempDir()
+			b, err := os.ReadFile(filepath.Join("..", "engine", "testdata", "gxwf", "filter-matrix.ga"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			os.WriteFile(filepath.Join(dir, "filter-matrix.ga"), b, 0o644)
+			os.MkdirAll(filepath.Join(dir, "data"), 0o755)
+			os.WriteFile(filepath.Join(dir, "data", "expression.csv"), []byte("gene,s1,s2\nA,1,2\n"), 0o644)
+			w, err := engine.ParseGalaxyWorkflow(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := engine.NewGalaxyNode("filter-matrix.ga", w, "")
+			g.Pos = [2]float64{360, 160}
+			g.GxParams = map[string]string{"number of features to keep": "1000"}
+			p := &engine.Pipeline{Dir: dir, Nodes: []*engine.Node{
+				{ID: "matrix", Type: engine.TypeInput, Label: "expression.csv", Pos: [2]float64{40, 160}, Source: engine.SourceFile, Path: "data/expression.csv"},
+				g,
+			}, Edges: []engine.Edge{{From: "matrix.out", To: g.ID + ".in"}}}
+			path := filepath.Join(dir, "matrix.pipe.yaml")
+			p.Save(path)
+			a.load(p, path)
+			a.graph.fit()
+			a.results = map[string]engine.Result{}
+			a.sectionOpen("", false)
+			for _, k := range []string{"gui.gx.sec_run", "gui.nf.sec_reports", "gui.gx.sec_jobs"} {
+				a.secOpen[i18n.T(k)] = false
+			}
+			a.secOpen[i18n.T("gui.gxd.sec")] = true
+			a.secOpen[i18n.T("gui.gx.sec_params")] = true
+			a.selectNode(g.ID)
+			a.graph.Refresh()
+			shot("galaxydata")
+
+			// selettore di file: letture grezze cercate nel sottoalbero
+			for _, f := range []string{"raw/run1/WT1_R1.fastq.gz", "raw/run1/WT1_R2.fastq.gz", "raw/run1/KO1_R1.fastq.gz",
+				"raw/run1/KO1_R2.fastq.gz", "raw/run2/WT2_R1.fastq.gz", "raw/run2/WT2_R2.fastq.gz", "raw/notes.txt", "ref/genome.fa"} {
+				fp := filepath.Join(dir, f)
+				os.MkdirAll(filepath.Dir(fp), 0o755)
+				os.WriteFile(fp, []byte(strings.Repeat("@r\nACGT\n+\nIIII\n", 4000)), 0o644)
+			}
+			syncUI = true
+			fp := a.pickFile(pickOpts{Title: i18n.T("gui.gxd.pick_title", "paired reads"), Mode: pickOpen, Multi: true, Dir: dir,
+				Filters: []pickFilter{{Label: "fastqsanger.gz", Exts: engine.GalaxyExtsFor([]string{"fastqsanger.gz"})}, allFiles()}})
+			fp.subC.SetChecked(true)
+			fp.searchE.SetText("*_R?.fastq.gz")
+			fp.setPattern("*_R?.fastq.gz")
+			fp.selectAll()
+			syncUI = false
+			shot("filepicker")
+			fp.close()
+			clear()
 		}
 
 		// tutorial: il pannello del passo dentro il wizard del nodo Input

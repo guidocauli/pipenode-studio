@@ -90,6 +90,18 @@ Unsaved changes are copied automatically every 20 seconds (every 5 seconds in th
 
 The status line at the top right reports the result of the last run; the core meter shows how many processor cores are in use.
 
+### File chooser
+
+The open, save and folder dialogs share the same chooser:
+
+- **Path**: the field at the top is editable. Enter opens the folder or, if the path is a file, picks it (when saving, it takes its name); `~` and paths relative to the current folder are accepted. A glob in the last part of the path (`~/data/*.fastq.gz`) opens the folder and starts the search.
+- **Breadcrumbs**: each part of the path is a button that opens the corresponding folder; the up arrow opens the parent folder.
+- **Places**: Home, the pipeline folder, Desktop, Documents and Downloads when they exist, the file system root (the drives on Windows) and the last folders from which a file was chosen.
+- **Extension filter**: the menu next to the name limits the list to the relevant types (YAML pipelines, Galaxy workflows, datatypes expected by an input…); *All files* removes the filter.
+- **Glob search**: the search field accepts patterns such as `*.fastq.gz` or `sample_*_R?.fq`; with **Subfolders** the search covers the whole subtree. A pattern containing `/` is matched against the relative path and `**` matches several levels (`**/reads/*.gz`). The search runs in the background and stops at 5000 results; results show the relative path.
+- **Selection**: a click on a folder opens it; a click on a file selects it and a double click confirms. Where several files are allowed (for example Galaxy collections) a click adds the file to or removes it from the selection and **Select all** selects the visible results; the **Name** field lists the chosen files and also accepts names or paths typed by hand.
+- **Hidden** shows files and folders whose name starts with a dot; **New folder** is available when saving and when choosing a folder; saving over an existing file asks for confirmation.
+
 ## Nodes
 
 | Node | What it does |
@@ -458,12 +470,30 @@ The node has one input for each data or collection input of the workflow (`in`, 
 **Check on the server** evaluates the workflow before the run, with an outcome among *Runnable*, *Runnable with differences* and *Not runnable*:
 
 - the tools of each step, also inside subworkflows, available on the server at the given version; for a missing version the most recent installed versions are listed (Galaxy runs the step with an installed version, so the outcome is *with differences*); a missing tool makes the workflow not runnable;
-- required inputs connected and required parameters with a value;
+- required inputs connected and required parameters with a value; types of the connected files compatible with the expected ones; parameters within their limits and among the allowed values;
 - API key of the server;
 - pause steps, which require a manual action in Galaxy;
 - labelled outputs (without them all visible datasets of the history are downloaded).
 
 The tool list of the server is kept for one day; hidden tools (converters, internal tools) are looked up one by one. The same check is part of the pipeline **Check** and of `pipenode check`.
+
+### Workflow data
+
+Many workflows need data to analyse: raw FASTQ reads, a table, a reference genome. The **Workflow data** section of the inspector shows for each data input:
+
+- the **expected type**: the one declared by the workflow or, when the workflow does not declare it, the one inferred from the tools receiving the input (marked as *inferred*), with the compatible extensions; for collections the collection type and its layout (list, forward/reverse pairs);
+- the **description** of the input written by the workflow author;
+- the **source**: the connected node and the file, list of files or URL it provides, with the result of comparing the file type with the expected one. An incompatible file (a FASTA where a FASTQ is needed) is reported as an error; a CSV expected as tabular is converted to tab-separated text on upload.
+
+**Files…** opens the file chooser filtered on the compatible extensions: for a dataset one file is chosen, for a collection several files, also with the glob search in the subfolders. The chosen files are written to an Input node connected to the port, created to the left of the Galaxy node or updated if it is already connected to this input only. For collections the Input node contains a list with one element per line: `identifier<TAB>file` for lists, `identifier<TAB>forward<TAB>reverse` for pairs; the identifier becomes the element name in Galaxy. Pairs are recognised by the `_1`/`_2` or `_R1`/`_R2` suffixes.
+
+**URL…** sets one or more `http`, `https` or `ftp` addresses that Galaxy downloads directly, without going through the local computer: it is the fastest way for large public data (ENA, Zenodo). In collection lists files and URLs can be mixed, and a line with a glob (`reads/*_R?.fastq.gz`) stands for the matching files at run time.
+
+**Datatype** sets the type declared to Galaxy on upload; with *Automatic* the type expected by the workflow that matches the file is used or, failing that, the one detected from the extension.
+
+When the tests file sits next to the workflow (`<name>-tests.yml`, as in the IWC repositories; it is downloaded together with the workflow from GitHub), **Test data…** shows the test cases and applies one: inputs (remote files stay URLs), datatypes and parameters. It is the simplest way to try a workflow before using it on one's own data.
+
+Numeric parameters with limits (for example *number of items ≥ 1*) and those with a list of allowed values are checked while typing; the check of file and parameter types is also part of **Check on the server** and of `pipenode check`.
 
 ### Execution on a server
 
@@ -471,7 +501,7 @@ The tool list of the server is kept for one day; hidden tools (converters, inter
 
 1. the workflow is imported into the account of the user, only once as long as the file does not change;
 2. a history is created (default name *PipeNode · workflow · date*, editable in **History**);
-3. the inputs are uploaded to the history: a data input as a dataset, with the format of the workflow when it is unique; a collection from a list of files, one per line (for example the output of an Input with the paths or of an `ls` Command), as a list or, for `list:paired`, as a list of pairs recognised by the `_1`/`_2` or `_R1`/`_R2` suffixes;
+3. the inputs are uploaded to the history with the datatype described in *Workflow data* (CSV files expected as tabular are converted, URLs are downloaded by Galaxy): a data input as a dataset; a collection from a list of files or URLs, one per line (for example an Input with the list or the output of an `ls` Command), as a list or, for `list:paired`, as a list of pairs;
 4. the workflow is invoked and the node reports the invocation state and the jobs completed, running, queued, failed and paused;
 5. at the end the labelled outputs are downloaded to `{dir}/.pipenode/galaxy/<id>/outputs` (collections in subfolders per element) and the `out` output of the node contains the list of files.
 
@@ -479,7 +509,7 @@ On error the message lists the failed jobs with tool, exit code and last lines o
 
 ### Local execution with Planemo
 
-With **Planemo (local)** the workflow runs with `planemo run`, which starts a temporary Galaxy on this machine and installs the tools from the ToolShed: no account is needed, but the first run takes time and disk space. The inputs are described in a `job.yml` file (collections as lists) and the outputs are downloaded to the node folder. Requirements: Planemo (`pip install planemo`) in the PATH or in `PNS_PLANEMO`.
+With **Planemo (local)** the workflow runs with `planemo run`, which starts a temporary Galaxy on this machine and installs the tools from the ToolShed: no account is needed, but the first run takes time and disk space. The inputs are described in a `job.yml` file (collections as lists or lists of pairs, with identifiers and datatypes; URLs as `location`) and the outputs are downloaded to the node folder. Requirements: Planemo (`pip install planemo`) in the PATH or in `PNS_PLANEMO`.
 
 ### Reports, jobs and RO-Crate
 
@@ -504,8 +534,10 @@ pipenode galaxy node rnaseq-pe.ga
 # run with inputs and parameters, outputs copied to results/
 pipenode galaxy run rnaseq-pe.ga \
     --input 'GTF file of annotation=genes.gtf' \
-    --input 'Collection paired FASTQ files=reads.txt' \
+    --input 'Collection paired FASTQ files=reads/*_R?.fastq.gz' \
     --param 'Strandedness=reverse' -o results
+# run with the data of the first test case of the workflow
+pipenode galaxy run rnaseq-pe.ga --test 1 -o trial
 # previous runs of the gx_rnaseq node
 pipenode galaxy history analysis.pipe.yaml gx_rnaseq
 ```
@@ -803,7 +835,7 @@ Runs the pipeline for several values of a variable and shows the outputs of a no
 
 ### galaxy
 
-`servers`, `add`, `remove` and `key` manage the servers and API keys; `tools` lists the server tools used by the export. For imported workflows: `inspect` shows inputs, steps and outputs; `check` checks the workflow on a server (`--server`, with `--param label=value` for the parameters) or for Planemo (`--planemo`); `fetch` downloads a workflow from a URL; `node` prints a YAML node ready to be added; `run` runs the workflow with `--input label=file` (for a collection, a file with one path per line) and `--param`, prints the output files and, with `-o`, copies them to a folder; `history` lists the runs of a Galaxy node. See *Imported Galaxy workflows*.
+`servers`, `add`, `remove` and `key` manage the servers and API keys; `tools` lists the server tools used by the export. For imported workflows: `inspect` shows inputs (with the expected types, also inferred from the tools, the description and the parameter limits), steps and outputs; `check` checks the workflow on a server (`--server`, with `--param label=value` for the parameters) or for Planemo (`--planemo`); `fetch` downloads a workflow from a URL; `node` prints a YAML node ready to be added; `run` runs the workflow with `--input label=file` (also a URL or a glob; for a collection also a file with one path or URL per line), `--param`, `--format label=type` and `--test N` (inputs and parameters of test case N), prints the output files and, with `-o`, copies them to a folder; `history` lists the runs of a Galaxy node. See *Imported Galaxy workflows*.
 
 ### history, cache, lock, manual
 
@@ -917,7 +949,7 @@ vars:
 | `repeat` | `body` (`command`, `script`, `pipeline`) and the fields of the body, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` and `test_args` (command test), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (constant inputs) |
 | `subpipeline` | `pipeline` (path of the file or `module:name@constraint`), `output_node`, `set_vars` |
 | `nfcore` | `nf_pipeline` (`nf-core/<name>`, `owner/repo`, URL or folder), `nf_revision`, `nf_profile`, `nf_params` (`name: value`), `nf_offline`, `args` (`nextflow run` options), `cpus`, `mem_limit`, `env` |
-| `galaxy` | `gx_workflow` (`.ga` or `.gxwf.yml` file), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` for local execution), `gx_inputs` (labels of the data inputs, in port order), `gx_params` (`label: value`), `gx_history` |
+| `galaxy` | `gx_workflow` (`.ga` or `.gxwf.yml` file), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` for local execution), `gx_inputs` (labels of the data inputs, in port order), `gx_params` (`label: value`), `gx_formats` (`label: datatype` on upload), `gx_history` |
 | `output` | `path` |
 
 For long arguments or arguments with quotes the YAML list form is preferable (`args: ["-F", "\t", "$3 > 10"]`); script code is written as a `|` block.

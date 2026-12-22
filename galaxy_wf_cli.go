@@ -34,9 +34,11 @@ func cmdGalaxyWorkflow(sub string, args []string) error {
 	planemo := fs.Bool("planemo", false, i18n.T("cli.flag.gx_planemo"))
 	out := fs.String("o", "", i18n.T("cli.flag.gx_out"))
 	history := fs.String("history", "", i18n.T("cli.flag.gx_history"))
-	var inputs, params multiFlag
+	var inputs, params, formats multiFlag
 	fs.Var(&inputs, "input", i18n.T("cli.flag.gx_input"))
 	fs.Var(&params, "param", i18n.T("cli.flag.gx_param"))
+	fs.Var(&formats, "format", i18n.T("cli.flag.gx_format"))
+	testCase := fs.Int("test", 0, i18n.T("cli.flag.gx_test"))
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -160,12 +162,74 @@ func cmdGalaxyWorkflow(sub string, args []string) error {
 		if *planemo {
 			n.GxEngine = "planemo"
 		}
+		bind := func(idx int, x *engine.Node) {
+			id := fmt.Sprintf("in_%d", idx)
+			for p.NodeByID(id) != nil {
+				id += "x"
+			}
+			x.ID, x.Type = id, engine.TypeInput
+			p.Nodes = append(p.Nodes, x)
+			p.Edges = append(p.Edges, engine.Edge{From: id + ".out", To: n.ID + "." + engine.GxPort(idx)})
+		}
+		bound := map[string]bool{}
+		if *testCase > 0 {
+			tf := engine.FindGxTests(abs)
+			if tf == "" {
+				return errors.New(i18n.T("cli.err.gx_no_tests"))
+			}
+			tests, err := engine.LoadGxTests(tf)
+			if err != nil {
+				return err
+			}
+			if *testCase > len(tests) {
+				return fmt.Errorf(i18n.T("cli.err.gx_test_n"), *testCase, len(tests))
+			}
+			plan := engine.PlanGxTest(tests[*testCase-1], w, filepath.Dir(tf), cwd)
+			for _, wn := range plan.Warnings {
+				fmt.Fprintln(os.Stderr, "⚠ "+wn)
+			}
+			for _, in := range plan.Inputs {
+				for i, l := range n.GxInputs {
+					if l != in.Label {
+						continue
+					}
+					x := &engine.Node{Source: engine.SourceText, Text: in.Text}
+					if in.Path != "" {
+						x = &engine.Node{Source: engine.SourceFile, Path: in.Path}
+					}
+					bind(i, x)
+					bound[l] = true
+					if in.Format != "" {
+						if n.GxFormats == nil {
+							n.GxFormats = map[string]string{}
+						}
+						n.GxFormats[l] = in.Format
+					}
+				}
+			}
+			for k, v := range plan.Params {
+				if n.GxParams == nil {
+					n.GxParams = map[string]string{}
+				}
+				n.GxParams[k] = v
+			}
+		}
 		for _, kv := range params {
 			k, v, _ := strings.Cut(kv, "=")
 			if n.GxParams == nil {
 				n.GxParams = map[string]string{}
 			}
 			n.GxParams[k] = v
+		}
+		for _, kv := range formats {
+			k, v, ok := strings.Cut(kv, "=")
+			if !ok || w.Input(k) == nil {
+				return fmt.Errorf(i18n.T("cli.err.gx_input"), kv)
+			}
+			if n.GxFormats == nil {
+				n.GxFormats = map[string]string{}
+			}
+			n.GxFormats[k] = v
 		}
 		for _, kv := range inputs {
 			k, v, ok := strings.Cut(kv, "=")
@@ -178,17 +242,47 @@ func cmdGalaxyWorkflow(sub string, args []string) error {
 			if !ok || idx < 0 {
 				return fmt.Errorf(i18n.T("cli.err.gx_input"), kv)
 			}
-			id := fmt.Sprintf("in_%d", idx)
+			if bound[k] {
+				// --input sostituisce l'ingresso del caso di test
+				var keep []engine.Edge
+				for _, e := range p.Edges {
+					if e.To != n.ID+"."+engine.GxPort(idx) {
+						keep = append(keep, e)
+						continue
+					}
+					from := strings.TrimSuffix(e.From, ".out")
+					var nodes []*engine.Node
+					for _, x := range p.Nodes {
+						if x.ID != from {
+							nodes = append(nodes, x)
+						}
+					}
+					p.Nodes = nodes
+				}
+				p.Edges = keep
+			}
+			// URL e glob: Galaxy scarica gli URL; i glob diventano elenchi
+			glob := !strings.Contains(v, "://") && strings.ContainsAny(filepath.Base(v), "*?[")
+			if glob && !filepath.IsAbs(v) {
+				v = filepath.Join(cwd, v)
+			}
+			if glob && w.Input(k).Kind == engine.GxInData {
+				// un dataset: il glob deve indicare un solo file
+				m, _ := filepath.Glob(v)
+				if len(m) != 1 {
+					return fmt.Errorf(i18n.T("cli.err.gx_glob_one"), kv, len(m))
+				}
+				v, glob = m[0], false
+			}
+			if strings.Contains(v, "://") || glob {
+				bind(idx, &engine.Node{Source: engine.SourceText, Text: v + "\n"})
+				continue
+			}
 			path := v
 			if !filepath.IsAbs(path) {
 				path = filepath.Join(cwd, path)
 			}
-			p.Nodes = append(p.Nodes, &engine.Node{ID: id, Type: engine.TypeInput, Source: engine.SourceFile, Path: path})
-			port := "in"
-			if idx > 0 {
-				port = fmt.Sprintf("in%d", idx+1)
-			}
-			p.Edges = append(p.Edges, engine.Edge{From: id + ".out", To: n.ID + "." + port})
+			bind(idx, &engine.Node{Source: engine.SourceFile, Path: path})
 		}
 		p.Nodes = append(p.Nodes, n)
 		outs, err := engine.Run(ctx, p, engine.Options{Mode: engine.ModeFull, RunEffects: true}, func(r engine.Result) {

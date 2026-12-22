@@ -297,6 +297,24 @@ func ParseGxElements(text, base, collType string) ([]GxElem, error) {
 	var loose, missing []string
 	for _, r := range rows {
 		switch {
+		case len(r) == 1 && !isRemote(r[0]) && strings.ContainsAny(r[0], "*?["):
+			pat := r[0]
+			if !filepath.IsAbs(pat) {
+				pat = filepath.Join(base, pat)
+			}
+			m, _ := filepath.Glob(pat)
+			var files []string
+			for _, f := range m {
+				if st, err := os.Stat(f); err == nil && !st.IsDir() {
+					files = append(files, f)
+				}
+			}
+			if len(files) == 0 {
+				missing = append(missing, r[0])
+				continue
+			}
+			sort.Strings(files)
+			loose = append(loose, files...)
 		case len(r) == 1:
 			p, ok := resolve(r[0])
 			if !ok {
@@ -429,18 +447,18 @@ func LoadGxTests(path string) ([]GxTest, error) {
 // GxTestInput è un ingresso dati di un caso di test, pronto per un nodo Input:
 // Path per un file locale, altrimenti Text (URL o elenco della collezione).
 type GxTestInput struct {
-	Label  string
-	Path   string
-	Text   string
-	Format string
-	Items  int
+	Label  string `json:"label"`
+	Path   string `json:"path,omitempty"`
+	Text   string `json:"text,omitempty"`
+	Format string `json:"format,omitempty"`
+	Items  int    `json:"items"`
 }
 
 // GxTestPlan è un caso di test tradotto per la pipeline.
 type GxTestPlan struct {
-	Inputs   []GxTestInput
-	Params   map[string]string
-	Warnings []string
+	Inputs   []GxTestInput     `json:"inputs"`
+	Params   map[string]string `json:"params,omitempty"`
+	Warnings []string          `json:"warnings,omitempty"`
 }
 
 // PlanGxTest traduce un caso di test: i file con location restano URL
@@ -625,6 +643,89 @@ func gxElemSources(els []GxElem) []string {
 		if e.Rev != "" {
 			out = append(out, e.Rev)
 		}
+	}
+	return out
+}
+
+// GxInputState descrive un ingresso dati del nodo: che cosa si aspetta il
+// workflow e che cosa gli arriva.
+type GxInputState struct {
+	Label    string   `json:"label"`
+	Port     string   `json:"port"`
+	Kind     string   `json:"kind"`
+	CollType string   `json:"collection_type,omitempty"`
+	Expected []string `json:"expected,omitempty"`
+	Inferred bool     `json:"inferred,omitempty"`
+	Exts     []string `json:"exts,omitempty"`
+	Optional bool     `json:"optional,omitempty"`
+	From     string   `json:"from,omitempty"` // nodo collegato
+	Sources  []string `json:"sources,omitempty"`
+	// State: none (scollegato), content (testo caricato così com'è),
+	// runtime (prodotto da un altro nodo), not_list, ok, convert, bad.
+	State    string   `json:"state"`
+	Detected string   `json:"detected,omitempty"`
+	Types    []string `json:"types,omitempty"`
+	Format   string   `json:"format,omitempty"` // tipo scelto dall'utente
+	Error    string   `json:"error,omitempty"`  // elenco non valido
+}
+
+// GxDataStatus: lo stato di ciascun ingresso dati del nodo.
+func GxDataStatus(p *Pipeline, n *Node, w *GxWorkflow) []GxInputState {
+	up := GxUpstream(p, n)
+	src := GxSources(p, n, w)
+	var out []GxInputState
+	for i, label := range n.GxInputs {
+		in := w.Input(label)
+		if in == nil {
+			continue
+		}
+		st := GxInputState{Label: label, Port: GxPort(i), Kind: in.Kind, CollType: in.CollectionType,
+			Expected: in.Expected(), Inferred: len(in.Formats) == 0 && len(in.Inferred) > 0,
+			Exts: GalaxyExtsFor(in.Expected()), Optional: in.Optional, Format: n.GxFormats[label], Sources: src[label]}
+		u := up[label]
+		switch {
+		case u == nil:
+			st.State = "none"
+		case len(st.Sources) == 0:
+			st.From = u.ID
+			switch {
+			case u.Type == TypeInput && in.Kind == GxInCollection:
+				st.State = "not_list"
+				if u.Source == SourceText {
+					if _, err := ParseGxElements(u.Text, p.Dir, in.CollectionType); err != nil {
+						st.Error = err.Error()
+					}
+				}
+			case u.Type == TypeInput && u.Source == SourceText:
+				st.State = "content"
+			default:
+				st.State = "runtime"
+			}
+		default:
+			st.From = u.ID
+			st.State = "ok"
+			types := map[string]bool{}
+			for _, s := range st.Sources {
+				c := CheckGalaxyFormat(s, in.Expected(), st.Format)
+				if !c.OK && st.State != "bad" {
+					st.State, st.Detected = "bad", c.Detected
+					if st.Detected == "" {
+						st.Detected = "?"
+					}
+				}
+				if c.Convert != GxConvNone && st.State == "ok" {
+					st.State = "convert"
+				}
+				if c.Upload != "" {
+					types[c.Upload] = true
+				}
+			}
+			for t := range types {
+				st.Types = append(st.Types, t)
+			}
+			sort.Strings(st.Types)
+		}
+		out = append(out, st)
 	}
 	return out
 }

@@ -8,6 +8,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -249,6 +250,10 @@ func (a *App) galaxyInspector(box *fyne.Container, n *engine.Node) {
 		}
 	}
 
+	if werr == nil {
+		a.gxDataSection(box, n, w)
+	}
+
 	box.Add(sectionLabel(i18n.T("gui.gx.sec_run")))
 	box.Add(field(i18n.T("gui.gx.engine"), a.gxEngineSelect(n, func() { a.renderInspector(); a.onEdit(false) }), i18n.T("gui.gx.engine_help")))
 	if n.GxEngine != "planemo" {
@@ -306,8 +311,19 @@ func (a *App) galaxyInspector(box *fyne.Container, n *engine.Node) {
 				if in.Default != "" {
 					help = strings.TrimSpace(help + "\n" + fmt.Sprintf(i18n.T("gui.nf.default"), in.Default))
 				}
+				if r := engine.GxRange(in); r != "" {
+					help = strings.TrimSpace(help + "\n" + i18n.T("gui.gxd.range", r))
+				}
 				var obj fyne.CanvasObject
-				if in.ParamType == "boolean" {
+				if len(in.Options) > 0 {
+					s := widget.NewSelect(append([]string{""}, in.Options...), set)
+					s.PlaceHolder = in.Default
+					if s.PlaceHolder == "" {
+						s.PlaceHolder = "—"
+					}
+					s.Selected = n.GxParams[in.Label]
+					obj = s
+				} else if in.ParamType == "boolean" {
 					s := widget.NewSelect([]string{"", "true", "false"}, set)
 					s.PlaceHolder = in.Default
 					if s.PlaceHolder == "" {
@@ -316,7 +332,17 @@ func (a *App) galaxyInspector(box *fyne.Container, n *engine.Node) {
 					s.Selected = n.GxParams[in.Label]
 					obj = s
 				} else {
-					obj = entry(n.GxParams[in.Label], in.Default, true, set)
+					e := entry(n.GxParams[in.Label], in.Default, true, set)
+					e.Validator = func(v string) error {
+						if v = strings.TrimSpace(v); v == "" {
+							return nil
+						}
+						if msg := engine.GxParamProblem(in, v); msg != "" {
+							return errors.New(msg)
+						}
+						return nil
+					}
+					obj = e
 				}
 				box.Add(field(label+"  ("+in.ParamType+")", obj, help))
 			}

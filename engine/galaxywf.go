@@ -628,7 +628,7 @@ func CheckGalaxyWorkflow(ctx context.Context, w *GxWorkflow, n *Node, server str
 		switch {
 		case in.Kind == GxInParameter:
 			if n != nil && n.GxParams[in.Label] != "" {
-				if msg := gxParamProblem(in, n.GxParams[in.Label]); msg != "" {
+				if msg := GxParamProblem(in, n.GxParams[in.Label]); msg != "" {
 					c.add(GxIssueErr, in.Label, msg)
 				}
 			}
@@ -794,9 +794,9 @@ func SyncGalaxyNode(n *Node, w *GxWorkflow) bool {
 	return !same
 }
 
-// gxParamProblem controlla il valore di un parametro: tipo, limiti e valori
+// GxParamProblem controlla il valore di un parametro: tipo, limiti e valori
 // ammessi ("" se va bene). I segnaposto ({var:x}) non si controllano.
-func gxParamProblem(in GxInput, v string) string {
+func GxParamProblem(in GxInput, v string) string {
 	if placeholderRe.MatchString(v) {
 		return ""
 	}

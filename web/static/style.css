@@ -274,3 +274,4 @@ button:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-vi
 .modal:has(.ex-wrap) { width: min(860px, 94vw); }
 @media (max-width: 640px) { .ex-wrap { grid-template-columns: 1fr; } }
 .ic svg { width: 78%; height: 78%; display: block; }
+input.bad, textarea.bad { border-color: var(--err); box-shadow: 0 0 0 1px var(--err) inset; }

@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	ttwidget "github.com/dweymouth/fyne-tooltip/widget"
 	"github.com/guidocauli/pipenode-studio/i18n"
 )
 
@@ -90,6 +91,7 @@ type filePicker struct {
 	list    *widget.List
 	status  *widget.Label
 	okBtn   *widget.Button
+	subC    *ttwidget.Check
 
 	lastTap   string
 	lastTapAt time.Time
@@ -164,7 +166,7 @@ func (fp *filePicker) build() {
 			fp.setPattern("")
 		}
 	}
-	sub := tipCheck(i18n.T("gui.pick.subtree"), i18n.T("gui.pick.subtree_tip"), func(on bool) {
+	fp.subC = tipCheck(i18n.T("gui.pick.subtree"), i18n.T("gui.pick.subtree_tip"), func(on bool) {
 		fp.subtree = on
 		if fp.pattern != "" {
 			fp.reload()
@@ -181,9 +183,9 @@ func (fp *filePicker) build() {
 		s := widget.NewSelect(labels, nil)
 		s.SetSelectedIndex(0)
 		s.OnChanged = func(string) { fp.filter = s.SelectedIndex(); fp.apply() }
-		filterSel = s
+		filterSel = container.NewGridWrap(fyne.NewSize(340, s.MinSize().Height), s)
 	}
-	searchRow := container.NewBorder(nil, nil, nil, container.NewHBox(findBtn, sub, filterSel), fp.searchE)
+	searchRow := container.NewBorder(nil, nil, nil, container.NewHBox(findBtn, fp.subC), fp.searchE)
 
 	fp.list = widget.NewList(func() int { return len(fp.view) }, func() fyne.CanvasObject {
 		name := widget.NewLabel("")
@@ -263,7 +265,7 @@ func (fp *filePicker) build() {
 	}
 	buttons = append(buttons, cancel, fp.okBtn)
 	bottom := container.NewVBox(
-		container.NewBorder(nil, nil, widget.NewLabel(i18n.T("gui.pick.name")), nil, fp.nameE),
+		container.NewBorder(nil, nil, widget.NewLabel(i18n.T("gui.pick.name")), filterSel, fp.nameE),
 		container.NewHBox(buttons...))
 
 	center := container.NewBorder(searchRow, nil, nil, nil, fp.list)

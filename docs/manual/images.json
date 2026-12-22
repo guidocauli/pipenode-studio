@@ -99,6 +99,16 @@
    "after": "### Report, job e RO-Crate",
    "image": "galaxyjobs",
    "caption": "Il nodo Galaxy dopo il run del workflow di prova su usegalaxy.it: messaggio del nodo e riepilogo dei job per tool, con la segnalazione della memoria assegnata molto superiore al picco."
+  },
+  {
+   "after": "### Selettore dei file",
+   "image": "filepicker",
+   "caption": "Il selettore dei file durante la scelta delle letture di una collezione di coppie: ricerca per glob nelle sottocartelle, filtro sui tipi di dato attesi e selezione multipla."
+  },
+  {
+   "after": "### Dati del workflow",
+   "image": "galaxydata",
+   "caption": "Il workflow «filter a matrix by highly variable features»: tipo atteso dedotto dai tool, descrizione dell'ingresso, tabella CSV collegata e convertita in tabulare al caricamento, parametro con limiti."
   }
  ],
  "en": [
@@ -201,6 +211,16 @@
    "after": "### Reports, jobs and RO-Crate",
    "image": "galaxyjobs",
    "caption": "The Galaxy node after the run of the test workflow on usegalaxy.it: node message and job summary per tool, with the flag for memory allocated far above the peak."
+  },
+  {
+   "after": "### File chooser",
+   "image": "filepicker",
+   "caption": "The file chooser while picking the reads of a collection of pairs: glob search in the subfolders, filter on the expected datatypes and multiple selection."
+  },
+  {
+   "after": "### Workflow data",
+   "image": "galaxydata",
+   "caption": "The workflow “filter a matrix by highly variable features”: expected type inferred from the tools, input description, CSV table connected and converted to tabular on upload, parameter with limits."
   }
  ]
 }

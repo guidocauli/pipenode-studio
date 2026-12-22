@@ -95,6 +95,11 @@ func (r *Runner) execGalaxy(ctx context.Context, n *Node, ins []inPkt) *Outcome 
 	params := map[string]string{}
 	for k, v := range n.GxParams {
 		params[k] = r.subst(v, nil)
+		if in := w.Input(k); in != nil && in.Kind == GxInParameter {
+			if msg := GxParamProblem(*in, params[k]); msg != "" {
+				return fail(k + ": " + msg)
+			}
+		}
 	}
 	launch := GxLaunchDir(r.p, n.ID)
 	outdir := filepath.Join(launch, "outputs")

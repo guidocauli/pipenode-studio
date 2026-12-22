@@ -66,3 +66,98 @@ func TestGalaxyNodeInspector(t *testing.T) {
 		t.Errorf("riepilogo: %q", summary(n))
 	}
 }
+
+// Dati del workflow: file per un dataset, elenco di coppie per una
+// collezione, URL, tipo di dato e dati di test.
+func TestGalaxyData(t *testing.T) {
+	test.NewTempApp(t)
+	a := newApp(fyne.CurrentApp(), "test")
+	t.Cleanup(a.shutdown)
+	dir := t.TempDir()
+	ga := strings.Replace(gxTestWorkflow, `"collection_type\": \"list\"`, `"collection_type\": \"list:paired\"`, 1)
+	path := filepath.Join(dir, "qc.ga")
+	os.WriteFile(path, []byte(ga), 0o644)
+	os.MkdirAll(filepath.Join(dir, "raw"), 0o755)
+	for _, f := range []string{"S1_R1.fastq.gz", "S1_R2.fastq.gz", "S2_R1.fastq.gz", "S2_R2.fastq.gz", "ref.fa", "x.fq"} {
+		os.WriteFile(filepath.Join(dir, "raw", f), []byte("@r\n"), 0o644)
+	}
+	os.WriteFile(filepath.Join(dir, "qc-tests.yml"), []byte(`- doc: prova
+  job:
+    reads:
+      class: File
+      location: https://example.org/r.fastqsanger
+      filetype: fastqsanger
+    minq: 30
+`), 0o644)
+	a.p = &engine.Pipeline{Dir: dir}
+	n := defaultNode(engine.TypeGalaxy)
+	n.ID = "gx1"
+	a.p.Nodes = append(a.p.Nodes, n)
+	if err := a.gxSetWorkflow(n, path); err != nil {
+		t.Fatal(err)
+	}
+	w, _ := engine.LoadGalaxyWorkflow(n.GxWorkflow, dir)
+	a.selectNode("gx1")
+	a.renderInspector()
+
+	// un FASTA dove serve FASTQ: segnalato
+	a.gxBindInput(n, 0, "reads", func(x *engine.Node) { x.Source, x.Path = engine.SourceFile, "raw/ref.fa" })
+	up := engine.GxUpstream(a.p, n)
+	if up["reads"] == nil || up["reads"].Path != "raw/ref.fa" {
+		t.Fatalf("ingresso: %+v", up)
+	}
+	line := a.gxStateLine(engine.GxDataStatus(a.p, n, w)[0])
+	if !strings.HasPrefix(line, "✗") {
+		t.Errorf("fasta per fastq: %s", line)
+	}
+	// stesso nodo riusato
+	a.gxBindInput(n, 0, "reads", func(x *engine.Node) { x.Path = "raw/x.fq" })
+	if len(a.p.Nodes) != 2 {
+		t.Errorf("nodi: %d", len(a.p.Nodes))
+	}
+	up = engine.GxUpstream(a.p, n)
+	line = a.gxStateLine(engine.GxDataStatus(a.p, n, w)[0])
+	if !strings.HasPrefix(line, "✓") || !strings.Contains(line, "fastqsanger") {
+		t.Errorf("fastq: %s", line)
+	}
+
+	// collezione di coppie dai file scelti
+	in := *w.Input("samples")
+	var paths []string
+	for _, f := range []string{"S1_R1.fastq.gz", "S1_R2.fastq.gz", "S2_R1.fastq.gz", "S2_R2.fastq.gz"} {
+		paths = append(paths, filepath.Join(dir, "raw", f))
+	}
+	a.gxSetList(n, 1, in, strings.Join(paths, "\n"))
+	up = engine.GxUpstream(a.p, n)
+	if up["samples"] == nil || !strings.Contains(up["samples"].Text, "S2\traw/S2_R1.fastq.gz\traw/S2_R2.fastq.gz") {
+		t.Fatalf("elenco: %+v", up["samples"])
+	}
+	if src := engine.GxSources(a.p, n, w)["samples"]; len(src) != 4 {
+		t.Errorf("sorgenti: %v", src)
+	}
+
+	// tipo di dato forzato e verifica locale senza errori di tipo
+	a.gxSetFormat(n, "reads", "fastqsanger")
+	if n.GxFormats["reads"] != "fastqsanger" {
+		t.Error("tipo")
+	}
+	if iss := engine.GxInputProblems(w, n, engine.GxSources(a.p, n, w)); len(iss) != 0 {
+		t.Errorf("problemi: %+v", iss)
+	}
+
+	// dati di test: URL e parametro
+	tests := engine.FindGxTests(a.gxWorkflowPath(n))
+	ts, err := engine.LoadGxTests(tests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.gxApplyTest(n, engine.PlanGxTest(ts[0], w, dir, dir))
+	up = engine.GxUpstream(a.p, n)
+	if up["reads"].Source != engine.SourceText || strings.TrimSpace(up["reads"].Text) != "https://example.org/r.fastqsanger" || n.GxParams["minq"] != "30" {
+		t.Errorf("test: %+v %v", up["reads"], n.GxParams)
+	}
+	a.renderInspector()
+	if engine.GxParamProblem(*w.Input("minq"), "x") == "" {
+		t.Error("parametro intero non controllato")
+	}
+}

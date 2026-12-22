@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/guidocauli/pipenode-studio/engine"
@@ -95,4 +96,55 @@ func (s *server) handleGxCheck(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	c := engine.CheckGalaxyWorkflow(ctx, wf, &engine.Node{GxEngine: req.Engine, GxParams: req.Params}, req.Server, conn)
 	writeJSON(w, map[string]any{"check": c, "summary": c.Summary(), "text": c.Text()})
+}
+
+type gxDataReq struct {
+	Pipeline *engine.Pipeline `json:"pipeline"`
+	Node     string           `json:"node"`
+}
+
+// handleGxData: stato degli ingressi dati del nodo Galaxy (tipo atteso,
+// sorgente, compatibilità), tipi di dato noti e casi di test del workflow.
+func (s *server) handleGxData(w http.ResponseWriter, r *http.Request) {
+	var req gxDataReq
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<20)).Decode(&req); err != nil || req.Pipeline == nil {
+		jsonErr(w, http.StatusBadRequest, i18n.T("srv.err.request"))
+		return
+	}
+	s.fixDir(req.Pipeline)
+	n := req.Pipeline.NodeByID(req.Node)
+	if n == nil || n.Type != engine.TypeGalaxy {
+		writeJSON(w, map[string]string{"error": i18n.T("srv.err.request")})
+		return
+	}
+	wf, err := engine.LoadGalaxyWorkflow(n.GxWorkflow, req.Pipeline.Dir)
+	if err != nil {
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	var types []string
+	for _, d := range engine.GxDatatypes {
+		types = append(types, d.Name)
+	}
+	out := map[string]any{"states": engine.GxDataStatus(req.Pipeline, n, wf), "datatypes": types}
+	path := n.GxWorkflow
+	if path != "" && !filepath.IsAbs(path) {
+		path = filepath.Join(req.Pipeline.Dir, path)
+	}
+	if tf := engine.FindGxTests(path); tf != "" {
+		tests, err := engine.LoadGxTests(tf)
+		if err != nil {
+			out["tests_error"] = err.Error()
+		}
+		type plan struct {
+			Doc string `json:"doc"`
+			*engine.GxTestPlan
+		}
+		var plans []plan
+		for _, t := range tests {
+			plans = append(plans, plan{t.Doc, engine.PlanGxTest(t, wf, filepath.Dir(tf), req.Pipeline.Dir)})
+		}
+		out["tests"], out["tests_file"] = plans, filepath.Base(tf)
+	}
+	writeJSON(w, out)
 }

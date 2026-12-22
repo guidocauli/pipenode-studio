@@ -89,6 +89,18 @@ Le modifiche non salvate vengono copiate automaticamente ogni 20 secondi (nell'e
 
 La riga di stato in alto a destra riporta l'esito dell'ultima esecuzione; l'indicatore dei core mostra il numero di core del processore in uso.
 
+### Selettore dei file
+
+Le finestre di apertura, salvataggio e scelta di una cartella usano lo stesso selettore:
+
+- **Percorso**: il campo in alto è modificabile. Invio apre la cartella indicata oppure, se il percorso è un file, lo sceglie (in salvataggio ne prende il nome); sono ammessi `~` e i percorsi relativi alla cartella corrente. Un glob nell'ultima parte del percorso (`~/dati/*.fastq.gz`) apre la cartella e avvia la ricerca.
+- **Briciole di pane**: ogni parte del percorso è un pulsante che apre la cartella corrispondente; la freccia in alto apre la cartella superiore.
+- **Posizioni**: Home, cartella della pipeline, Desktop, Documenti e Download quando esistono, la radice del file system (le unità su Windows) e le ultime cartelle da cui è stato scelto un file.
+- **Filtro per estensione**: il menu accanto al nome limita l'elenco ai tipi pertinenti (pipeline YAML, workflow Galaxy, tipi di dato attesi da un ingresso…); *Tutti i file* rimuove il filtro.
+- **Ricerca per glob**: il campo di ricerca accetta modelli come `*.fastq.gz` o `campione_*_R?.fq`; con **Sottocartelle** la ricerca si estende all'intero sottoalbero. Un modello che contiene `/` si confronta con il percorso relativo e `**` corrisponde a più livelli (`**/reads/*.gz`). La ricerca si svolge in background e si interrompe a 5000 risultati; i risultati riportano il percorso relativo.
+- **Selezione**: un clic su una cartella la apre; un clic su un file lo seleziona e un doppio clic conferma. Dove sono ammessi più file (per esempio le collezioni Galaxy) il clic aggiunge o toglie il file dalla selezione e **Seleziona tutti** seleziona i risultati visibili; il campo **Nome** riporta i file scelti e accetta anche nomi o percorsi scritti a mano.
+- **Nascosti** mostra i file e le cartelle il cui nome inizia con il punto; **Nuova cartella** è disponibile nel salvataggio e nella scelta di una cartella; il salvataggio su un file esistente chiede conferma.
+
 ## Nodi
 
 | Nodo | Funzione |
@@ -454,12 +466,30 @@ Il nodo ha un ingresso per ogni ingresso dati o collezione del workflow (`in`, `
 **Verifica sul server** valuta il workflow prima del run, con un esito tra *Eseguibile*, *Eseguibile con differenze* e *Non eseguibile*:
 
 - tool di ciascun passo, anche dentro i sottoworkflow, presenti sul server alla versione indicata; per una versione assente vengono indicate le versioni installate più recenti (Galaxy esegue il passo con una versione installata, per cui l'esito è *con differenze*); un tool assente rende il workflow non eseguibile;
-- ingressi obbligatori collegati e parametri obbligatori con un valore;
+- ingressi obbligatori collegati e parametri obbligatori con un valore; tipi dei file collegati compatibili con quelli attesi; parametri nei limiti e tra i valori ammessi;
 - chiave API del server;
 - passi di pausa, che richiedono un intervento manuale in Galaxy;
 - uscite etichettate (in loro assenza vengono scaricati tutti i dataset visibili della history).
 
 L'elenco dei tool del server viene conservato per un giorno; i tool nascosti (convertitori, tool interni) vengono cercati singolarmente. La stessa verifica fa parte di **Verifica** della pipeline e di `pipenode check`.
+
+### Dati del workflow
+
+Molti workflow richiedono dati da analizzare: letture grezze FASTQ, una tabella, un genoma di riferimento. La sezione **Dati del workflow** dell'ispettore riporta per ogni ingresso dati:
+
+- il **tipo atteso**: quello dichiarato dal workflow oppure, se il workflow non lo dichiara, quello dedotto dai tool che ricevono l'ingresso (indicato come *dedotto*), con le estensioni compatibili; per le collezioni il tipo di collezione e la sua organizzazione (lista, coppie forward/reverse);
+- la **descrizione** dell'ingresso scritta dall'autore del workflow;
+- la **sorgente**: il nodo collegato e il file, l'elenco di file o l'URL che fornisce, con l'esito del confronto tra il tipo del file e quello atteso. Un file incompatibile (un FASTA dove serve un FASTQ) è segnalato come errore; un CSV atteso come tabulare viene convertito in testo separato da tabulazioni al caricamento.
+
+**File…** apre il selettore dei file filtrato sulle estensioni compatibili: per un dataset si sceglie un file, per una collezione più file, anche con la ricerca per glob nelle sottocartelle. I file scelti vengono scritti in un nodo Input collegato alla porta, creato a sinistra del nodo Galaxy oppure aggiornato se è già collegato soltanto a questo ingresso. Per le collezioni il nodo Input contiene un elenco con un elemento per riga: `identificatore<TAB>file` per le liste, `identificatore<TAB>forward<TAB>reverse` per le coppie; l'identificatore diventa il nome dell'elemento in Galaxy. Le coppie vengono riconosciute dai suffissi `_1`/`_2` o `_R1`/`_R2`.
+
+**URL…** indica uno o più indirizzi `http`, `https` o `ftp` che Galaxy scarica direttamente, senza passare dal computer locale: è il modo più rapido per i dati pubblici di grandi dimensioni (ENA, Zenodo). Negli elenchi delle collezioni file e URL si possono combinare, e una riga con un glob (`reads/*_R?.fastq.gz`) equivale ai file corrispondenti al momento del run.
+
+**Tipo di dato** fissa il tipo dichiarato a Galaxy al caricamento; con *Automatico* si usa il tipo atteso dal workflow compatibile con il file oppure, in mancanza, quello riconosciuto dall'estensione.
+
+Quando accanto al workflow si trova il file dei test (`<nome>-tests.yml`, come nei repository dell'IWC; viene scaricato insieme al workflow da GitHub), **Dati di test…** mostra i casi di test e ne applica uno: ingressi (i file remoti restano URL), tipi di dato e parametri. È il modo più semplice per provare un workflow prima di usarlo sui propri dati.
+
+I parametri numerici con limiti (per esempio *numero di elementi ≥ 1*) e quelli con un elenco di valori ammessi vengono controllati durante l'inserimento; il controllo del tipo dei file e dei parametri fa parte anche di **Verifica sul server** e di `pipenode check`.
 
 ### Esecuzione su un server
 
@@ -467,7 +497,7 @@ L'elenco dei tool del server viene conservato per un giorno; i tool nascosti (co
 
 1. il workflow viene importato nell'account dell'utente, una sola volta finché il file non cambia;
 2. viene creata una history (nome predefinito *PipeNode · workflow · data*, modificabile in **History**);
-3. gli ingressi vengono caricati nella history: un ingresso dati come dataset, con il formato del workflow quando è unico; una collezione da un elenco di file, uno per riga (per esempio l'uscita di un Input con i percorsi o di un Comando `ls`), come lista o, per `list:paired`, come lista di coppie riconosciute dai suffissi `_1`/`_2` o `_R1`/`_R2`;
+3. gli ingressi vengono caricati nella history con il tipo di dato descritto in *Dati del workflow* (i CSV attesi come tabulari vengono convertiti, gli URL scaricati da Galaxy): un ingresso dati come dataset; una collezione da un elenco di file o URL, uno per riga (per esempio un Input con l'elenco o l'uscita di un Comando `ls`), come lista o, per `list:paired`, come lista di coppie;
 4. il workflow viene invocato e il nodo riporta lo stato dell'invocazione e i job completati, in esecuzione, in coda, non riusciti e in pausa;
 5. al termine le uscite etichettate vengono scaricate in `{dir}/.pipenode/galaxy/<id>/outputs` (le collezioni in sottocartelle per elemento) e l'uscita `out` del nodo contiene l'elenco dei file.
 
@@ -475,7 +505,7 @@ In caso di errore il messaggio indica i job non riusciti con tool, codice di usc
 
 ### Esecuzione locale con Planemo
 
-Con **Planemo (locale)** il workflow viene eseguito con `planemo run`, che avvia un Galaxy temporaneo su questa macchina e installa i tool dal ToolShed: non serve un account, ma il primo run richiede tempo e spazio su disco. Gli ingressi vengono descritti in un file `job.yml` (collezioni come liste) e le uscite vengono scaricate nella cartella del nodo. Requisiti: Planemo (`pip install planemo`) nel PATH o in `PNS_PLANEMO`.
+Con **Planemo (locale)** il workflow viene eseguito con `planemo run`, che avvia un Galaxy temporaneo su questa macchina e installa i tool dal ToolShed: non serve un account, ma il primo run richiede tempo e spazio su disco. Gli ingressi vengono descritti in un file `job.yml` (collezioni come liste o liste di coppie, con identificatori e tipi di dato; gli URL come `location`) e le uscite vengono scaricate nella cartella del nodo. Requisiti: Planemo (`pip install planemo`) nel PATH o in `PNS_PLANEMO`.
 
 ### Report, job e RO-Crate
 
@@ -500,8 +530,10 @@ pipenode galaxy node rnaseq-pe.ga
 # esecuzione con ingressi e parametri, uscite copiate in risultati/
 pipenode galaxy run rnaseq-pe.ga \
     --input 'GTF file of annotation=genes.gtf' \
-    --input 'Collection paired FASTQ files=reads.txt' \
+    --input 'Collection paired FASTQ files=reads/*_R?.fastq.gz' \
     --param 'Strandedness=reverse' -o risultati
+# esecuzione con i dati del primo caso di test del workflow
+pipenode galaxy run rnaseq-pe.ga --test 1 -o prova
 # run precedenti del nodo gx_rnaseq
 pipenode galaxy history analisi.pipe.yaml gx_rnaseq
 ```
@@ -799,7 +831,7 @@ Esegue la pipeline per più valori di una variabile e presenta affiancati gli ou
 
 ### galaxy
 
-`servers`, `add`, `remove` e `key` gestiscono i server e le chiavi API; `tools` elenca i tool del server usati dall'export. Per i workflow importati: `inspect` mostra ingressi, passi e uscite; `check` verifica il workflow su un server (`--server`, con `--param etichetta=valore` per i parametri) o per Planemo (`--planemo`); `fetch` scarica un workflow da un URL; `node` stampa un nodo YAML pronto da inserire; `run` esegue il workflow con `--input etichetta=file` (per una collezione, un file con un percorso per riga) e `--param`, stampa i file delle uscite e, con `-o`, li copia in una cartella; `history` elenca i run di un nodo Galaxy. Si veda *Workflow Galaxy importati*.
+`servers`, `add`, `remove` e `key` gestiscono i server e le chiavi API; `tools` elenca i tool del server usati dall'export. Per i workflow importati: `inspect` mostra ingressi (con i tipi attesi, anche dedotti dai tool, la descrizione e i limiti dei parametri), passi e uscite; `check` verifica il workflow su un server (`--server`, con `--param etichetta=valore` per i parametri) o per Planemo (`--planemo`); `fetch` scarica un workflow da un URL; `node` stampa un nodo YAML pronto da inserire; `run` esegue il workflow con `--input etichetta=file` (anche un URL o un glob; per una collezione anche un file con un percorso o URL per riga), `--param`, `--format etichetta=tipo` e `--test N` (ingressi e parametri del caso di test N), stampa i file delle uscite e, con `-o`, li copia in una cartella; `history` elenca i run di un nodo Galaxy. Si veda *Workflow Galaxy importati*.
 
 ### history, cache, lock, manual
 
@@ -913,7 +945,7 @@ vars:
 | `repeat` | `body` (`command`, `script`, `pipeline`) e i campi del corpo, `check` (`after`, `before`), `test` (`converged`, `regex`, `lines`, `empty`, `exitcode`, `command`), `pattern`, `op`, `value`, `test_program` e `test_args` (test comando), `negate`, `max_iter` (default 10), `max_fail`, `inputs` (ingressi costanti) |
 | `subpipeline` | `pipeline` (percorso del file o `module:nome@vincolo`), `output_node`, `set_vars` |
 | `nfcore` | `nf_pipeline` (`nf-core/<nome>`, `owner/repo`, URL o cartella), `nf_revision`, `nf_profile`, `nf_params` (`nome: valore`), `nf_offline`, `args` (opzioni di `nextflow run`), `cpus`, `mem_limit`, `env` |
-| `galaxy` | `gx_workflow` (file `.ga` o `.gxwf.yml`), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` per l'esecuzione locale), `gx_inputs` (etichette degli ingressi dati, nell'ordine delle porte), `gx_params` (`etichetta: valore`), `gx_history` |
+| `galaxy` | `gx_workflow` (file `.ga` o `.gxwf.yml`), `gx_server` (default usegalaxy.it), `gx_engine` (`planemo` per l'esecuzione locale), `gx_inputs` (etichette degli ingressi dati, nell'ordine delle porte), `gx_params` (`etichetta: valore`), `gx_formats` (`etichetta: tipo di dato` al caricamento), `gx_history` |
 | `output` | `path` |
 
 Per argomenti lunghi o contenenti virgolette è preferibile la forma YAML a elenco (`args: ["-F", "\t", "$3 > 10"]`); il codice degli script si scrive come blocco `|`.
